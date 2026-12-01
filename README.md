@@ -8,14 +8,22 @@
 4. После выбора размера бот просит адрес и показывает кнопку **«📍 Отправить локацию»** (`request_location=True`).
 5. После получения локации бот подтверждает заказ с выбранной пиццей, размером и координатами на карте.
 
-## Запуск
+## Деплой на Vercel (через Webhook)
 
-1. Скопируйте `.env.example` в `.env` и укажите ваш `BOT_TOKEN` от [@BotFather](https://t.me/BotFather).
-2. Запустите бота:
+1. Подключите этот репозиторий к [Vercel](https://vercel.com).
+2. В настройках проекта на Vercel (**Settings → Environment Variables**) добавьте:
+   - `BOT_TOKEN` — токен от [@BotFather](https://t.me/BotFather)
+   - `ADMIN_CHAT_ID` *(необязательно)* — ваш Telegram ID для получения заказов
+3. Сделайте **Redeploy**.
+4. Привяжите webhook в Telegram (откройте в браузере, подставив ваш токен и домен Vercel):
+   ```text
+   https://api.telegram.org/bot<ВАШ_ТОКЕН>/setWebhook?url=https://<ВАШ_ПРОЕКТ>.vercel.app/api/webhook
+   ```
 
-```bash
-cd /home/d7rken/.gemini/antigravity/scratch/pizza-telegram-bot
-python3 bot.py
-```
+## Локальный запуск (Polling)
 
-> **Совет:** если указать `ADMIN_CHAT_ID` в `.env`, бот дополнительно будет пересылать каждый оформленный заказ и геолокацию на указанный Telegram ID.
+1. Скопируйте `.env.example` в `.env` и укажите `BOT_TOKEN`.
+2. Запустите:
+   ```bash
+   python3 bot.py
+   ```

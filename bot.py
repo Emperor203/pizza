@@ -21,6 +21,8 @@ PIZZA_SIZES = {
     "large": "35 см (Большая)",
 }
 
+STATE_FILE = Path("/tmp/pizza_bot_states.json")
+
 
 def load_env(env_path: Path) -> None:
     if not env_path.exists():
@@ -37,14 +39,15 @@ def load_env(env_path: Path) -> None:
 
 
 class TelegramAPI:
-    def __init__(self, token: str) -> None:
+    def __init__(self, token: str, default_timeout: int = 15) -> None:
         self.base_url = f"https://api.telegram.org/bot{token}"
+        self.default_timeout = default_timeout
 
     def call(
         self,
         method: str,
         payload: dict[str, Any] | None = None,
-        timeout: int = 35,
+        timeout: int | None = None,
     ) -> Any:
         url = f"{self.base_url}/{method}"
         data = json.dumps(payload or {}).encode("utf-8")
@@ -54,7 +57,7 @@ class TelegramAPI:
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with urllib.request.urlopen(req, timeout=timeout or self.default_timeout) as resp:
             body = json.loads(resp.read().decode("utf-8"))
         if not body.get("ok"):
             raise RuntimeError(f"Telegram API error in {method}: {body}")
@@ -143,17 +146,52 @@ def remove_keyboard() -> dict[str, Any]:
     return {"remove_keyboard": True}
 
 
+def extract_pizza_from_size_prompt(text: str | None) -> str | None:
+    if not text:
+        return None
+    match = re.search(r"Отлично,\s*(.+?)!\s*Какой размер\?", text)
+    return match.group(1).strip() if match else None
+
+
 class PizzaBot:
-    def __init__(self, api: TelegramAPI, admin_chat_id: str = "") -> None:
+    def __init__(
+        self,
+        api: TelegramAPI,
+        admin_chat_id: str = "",
+        state_file: Path | None = STATE_FILE,
+    ) -> None:
         self.api = api
         self.admin_chat_id = admin_chat_id.strip()
-        self.states: dict[int, dict[str, str]] = {}
+        self.state_file = state_file
+        self.states: dict[int, dict[str, str]] = self._load_states()
+
+    def _load_states(self) -> dict[int, dict[str, str]]:
+        if not self.state_file or not self.state_file.exists():
+            return {}
+        try:
+            raw = json.loads(self.state_file.read_text(encoding="utf-8"))
+            return {int(k): v for k, v in raw.items() if isinstance(v, dict)}
+        except Exception:
+            return {}
+
+    def _save_states(self) -> None:
+        if not self.state_file:
+            return
+        try:
+            self.state_file.write_text(
+                json.dumps({str(k): v for k, v in self.states.items()}, ensure_ascii=False),
+                encoding="utf-8",
+            )
+        except Exception:
+            pass
 
     def handle_update(self, update: dict[str, Any]) -> None:
+        self.states = self._load_states() or self.states
         if "callback_query" in update:
             self.handle_callback(update["callback_query"])
         elif "message" in update:
             self.handle_message(update["message"])
+        self._save_states()
 
     def handle_callback(self, callback: dict[str, Any]) -> None:
         callback_id = callback["id"]
@@ -179,8 +217,13 @@ class PizzaBot:
 
         state = self.states.get(chat_id)
         if not state or state.get("step") != "waiting_for_size":
-            self.api.answer_callback_query(callback_id, "Сначала напишите «пица»")
-            return
+            recovered_pizza = extract_pizza_from_size_prompt(message.get("text"))
+            if recovered_pizza and data.startswith("size:"):
+                state = {"step": "waiting_for_size", "pizza": recovered_pizza}
+                self.states[chat_id] = state
+            else:
+                self.api.answer_callback_query(callback_id, "Сначала напишите «пица»")
+                return
 
         if data.startswith("size:"):
             size_key = data.split(":", 1)[1]
@@ -229,14 +272,30 @@ class PizzaBot:
         state = self.states.get(chat_id)
 
         if state is None:
-            if is_pizza_trigger(text):
+            reply_text = (message.get("reply_to_message") or {}).get("text", "")
+            if text and reply_text.startswith("Какую пиццу вы хотите?"):
+                state = {"step": "waiting_for_pizza"}
+                self.states[chat_id] = state
+            elif is_pizza_trigger(text):
                 self.states[chat_id] = {"step": "waiting_for_pizza"}
                 self.api.send_message(
                     chat_id,
                     "Какую пиццу вы хотите? 🍕\nНапример: Маргарита, Пепперони, Четыре сыра.",
+                    reply_markup={
+                        "force_reply": True,
+                        "input_field_placeholder": "Например: Маргарита",
+                    },
+                )
+                return
+            elif location:
+                self.api.send_message(
+                    chat_id,
+                    "Локация получена, но заказ не начат. Напишите <b>пица</b>, чтобы выбрать пиццу и размер 🍕",
                     reply_markup=remove_keyboard(),
                 )
-            return
+                return
+            else:
+                return
 
         step = state.get("step")
 
