@@ -1,11 +1,14 @@
+import difflib
 import html
 import json
 import logging
+import mimetypes
 import os
 import re
 import time
 import urllib.error
 import urllib.request
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +29,7 @@ PIZZA_SIZES = {
 
 STATE_FILE = Path("/tmp/pizza_bot_states.json")
 USERS_FILE = Path("/tmp/pizza_bot_users.json")
+PIZZA_PHOTO_PATH = Path(__file__).resolve().parent / "assets" / "pizza.jpg"
 
 
 def load_env(env_path: Path) -> None:
@@ -118,12 +122,108 @@ class TelegramAPI:
             {"chat_id": chat_id, "latitude": latitude, "longitude": longitude},
         )
 
+    def send_photo(
+        self,
+        chat_id: int,
+        photo: Path | str,
+        caption: str | None = None,
+        reply_markup: dict[str, Any] | None = None,
+        parse_mode: str = "HTML",
+    ) -> Any:
+        if isinstance(photo, str):
+            payload: dict[str, Any] = {
+                "chat_id": chat_id,
+                "photo": photo,
+                "parse_mode": parse_mode,
+            }
+            if caption is not None:
+                payload["caption"] = caption
+            if reply_markup is not None:
+                payload["reply_markup"] = reply_markup
+            return self.call("sendPhoto", payload)
+
+        boundary = f"----PizzaBotBoundary{uuid.uuid4().hex}"
+        fields: dict[str, str] = {"chat_id": str(chat_id), "parse_mode": parse_mode}
+        if caption is not None:
+            fields["caption"] = caption
+        if reply_markup is not None:
+            fields["reply_markup"] = json.dumps(reply_markup, ensure_ascii=False)
+
+        parts: list[bytes] = []
+        for name, value in fields.items():
+            parts.append(
+                f"--{boundary}\r\n"
+                f'Content-Disposition: form-data; name="{name}"\r\n\r\n'
+                f"{value}\r\n".encode("utf-8")
+            )
+
+        mime_type = mimetypes.guess_type(photo.name)[0] or "image/jpeg"
+        file_bytes = photo.read_bytes()
+        parts.append(
+            f"--{boundary}\r\n"
+            f'Content-Disposition: form-data; name="photo"; filename="{photo.name}"\r\n'
+            f"Content-Type: {mime_type}\r\n\r\n".encode("utf-8")
+            + file_bytes
+            + b"\r\n"
+        )
+        parts.append(f"--{boundary}--\r\n".encode("utf-8"))
+        body = b"".join(parts)
+
+        req = urllib.request.Request(
+            f"{self.base_url}/sendPhoto",
+            data=body,
+            headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=self.default_timeout) as resp:
+            result = json.loads(resp.read().decode("utf-8"))
+        if not result.get("ok"):
+            raise RuntimeError(f"Telegram API error in sendPhoto: {result}")
+        return result.get("result")
+
+
+def _normalize_pizza_word(word: str) -> str:
+    w = word.lower().replace("ё", "е")
+    for pattern in ("тсц", "тц", "тс", "цс", "дц", "цц", "сс", "зз"):
+        w = w.replace(pattern, "ц")
+    w = re.sub(r"(.)\1+", r"\1", w)
+    return w
+
 
 def is_pizza_trigger(text: str | None) -> bool:
     if not text:
         return False
-    normalized = re.sub(r"[^\w\s]", "", text.lower()).strip()
-    return normalized in {"пица", "пицца"}
+    cleaned = re.sub(r"[^\w\s]", " ", text.lower()).strip()
+    if not cleaned:
+        return False
+    words = cleaned.split()
+    if len(words) > 3:
+        return False
+
+    exact_forms = {
+        "пица",
+        "пицу",
+        "пицы",
+        "пице",
+        "пиц",
+        "pizza",
+        "piza",
+        "pisa",
+        "pitsa",
+        "pissa",
+        "pica",
+    }
+    for word in words:
+        norm = _normalize_pizza_word(word)
+        if norm in exact_forms:
+            return True
+        if 4 <= len(norm) <= 9 and re.match(r"^(пи|пе|пы|pi)", norm):
+            if norm not in {"пила", "пища", "пиво", "писк", "пирс", "пика", "пики"}:
+                if difflib.SequenceMatcher(None, norm, "пица").ratio() >= 0.78:
+                    return True
+                if difflib.SequenceMatcher(None, norm, "piza").ratio() >= 0.78:
+                    return True
+    return False
 
 
 def start_inline_keyboard() -> dict[str, Any]:
@@ -327,19 +427,36 @@ class PizzaBot:
         state = self.states.get(chat_id)
 
         if state is None:
-            reply_text = (message.get("reply_to_message") or {}).get("text", "")
+            reply_msg = message.get("reply_to_message") or {}
+            reply_text = reply_msg.get("text") or reply_msg.get("caption") or ""
             if text and reply_text.startswith("Какую пиццу вы хотите?"):
                 state = {"step": "waiting_for_pizza"}
                 self.states[chat_id] = state
             elif is_pizza_trigger(text):
                 self.states[chat_id] = {"step": "waiting_for_pizza"}
+                prompt_text = (
+                    "Какую пиццу вы хотите? 🍕\n"
+                    "Например: Маргарита, Пепперони, Четыре сыра."
+                )
+                reply_markup = {
+                    "force_reply": True,
+                    "input_field_placeholder": "Например: Маргарита",
+                }
+                if PIZZA_PHOTO_PATH.exists():
+                    try:
+                        self.api.send_photo(
+                            chat_id,
+                            PIZZA_PHOTO_PATH,
+                            caption=prompt_text,
+                            reply_markup=reply_markup,
+                        )
+                        return
+                    except Exception as exc:
+                        logger.warning("Не удалось отправить фото пиццы: %s", exc)
                 self.api.send_message(
                     chat_id,
-                    "Какую пиццу вы хотите? 🍕\nНапример: Маргарита, Пепперони, Четыре сыра.",
-                    reply_markup={
-                        "force_reply": True,
-                        "input_field_placeholder": "Например: Маргарита",
-                    },
+                    prompt_text,
+                    reply_markup=reply_markup,
                 )
                 return
             elif location:
