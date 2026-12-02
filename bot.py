@@ -15,6 +15,9 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+BOT_NAME = "Pizza bot"
+WELCOME_TEXT = f"Assalomu alaykum! {BOT_NAME}ga xush kelibsiz! 🍕"
+
 PIZZA_SIZES = {
     "small": "25 см (Маленькая)",
     "medium": "30 см (Средняя)",
@@ -22,6 +25,7 @@ PIZZA_SIZES = {
 }
 
 STATE_FILE = Path("/tmp/pizza_bot_states.json")
+USERS_FILE = Path("/tmp/pizza_bot_users.json")
 
 
 def load_env(env_path: Path) -> None:
@@ -122,6 +126,17 @@ def is_pizza_trigger(text: str | None) -> bool:
     return normalized in {"пица", "пицца"}
 
 
+def start_inline_keyboard() -> dict[str, Any]:
+    return {
+        "inline_keyboard": [
+            [
+                {"text": "🍕 Menyu", "callback_data": "action:menu"},
+                {"text": "🛒 Buyurtma berish", "callback_data": "action:order"},
+            ]
+        ]
+    }
+
+
 def size_keyboard() -> dict[str, Any]:
     rows = [
         [{"text": label, "callback_data": f"size:{key}"}]
@@ -159,11 +174,34 @@ class PizzaBot:
         api: TelegramAPI,
         admin_chat_id: str = "",
         state_file: Path | None = STATE_FILE,
+        users_file: Path | None = USERS_FILE,
     ) -> None:
         self.api = api
         self.admin_chat_id = admin_chat_id.strip()
         self.state_file = state_file
+        self.users_file = users_file
         self.states: dict[int, dict[str, str]] = self._load_states()
+        self.users: dict[int, dict[str, Any]] = self._load_users()
+
+    def _load_users(self) -> dict[int, dict[str, Any]]:
+        if not self.users_file or not self.users_file.exists():
+            return {}
+        try:
+            raw = json.loads(self.users_file.read_text(encoding="utf-8"))
+            return {int(k): v for k, v in raw.items() if isinstance(v, dict)}
+        except Exception:
+            return {}
+
+    def _save_users(self) -> None:
+        if not self.users_file:
+            return
+        try:
+            self.users_file.write_text(
+                json.dumps({str(k): v for k, v in self.users.items()}, ensure_ascii=False),
+                encoding="utf-8",
+            )
+        except Exception:
+            pass
 
     def _load_states(self) -> dict[int, dict[str, str]]:
         if not self.state_file or not self.state_file.exists():
@@ -187,11 +225,13 @@ class PizzaBot:
 
     def handle_update(self, update: dict[str, Any]) -> None:
         self.states = self._load_states() or self.states
+        self.users = self._load_users() or self.users
         if "callback_query" in update:
             self.handle_callback(update["callback_query"])
         elif "message" in update:
             self.handle_message(update["message"])
         self._save_states()
+        self._save_users()
 
     def handle_callback(self, callback: dict[str, Any]) -> None:
         callback_id = callback["id"]
@@ -203,6 +243,11 @@ class PizzaBot:
 
         chat_id = message["chat"]["id"]
         message_id = message["message_id"]
+
+        if data in {"action:menu", "action:order"}:
+            self.api.answer_callback_query(callback_id)
+            self.api.send_message(chat_id, "Tez orada")
+            return
 
         if data == "cancel":
             self.states.pop(chat_id, None)
@@ -253,10 +298,20 @@ class PizzaBot:
 
         if text and text.startswith("/start"):
             self.states.pop(chat_id, None)
+            user_record = self.users.get(chat_id)
+            if not user_record or not user_record.get("name"):
+                self.states[chat_id] = {"step": "waiting_for_name"}
+                self.api.send_message(
+                    chat_id,
+                    f"{WELCOME_TEXT}\n\nIltimos, ismingizni kiriting:",
+                    reply_markup=remove_keyboard(),
+                )
+                return
+
             self.api.send_message(
                 chat_id,
-                "Привет! 🍕\nНапиши <b>пица</b> или <b>пицца</b>, чтобы оформить заказ.",
-                reply_markup=remove_keyboard(),
+                f"Assalomu alaykum, <b>{html.escape(user_record['name'])}</b>! {BOT_NAME}ga xush kelibsiz! 🍕",
+                reply_markup=start_inline_keyboard(),
             )
             return
 
@@ -298,6 +353,20 @@ class PizzaBot:
                 return
 
         step = state.get("step")
+
+        if step == "waiting_for_name":
+            if not text or not text.strip():
+                self.api.send_message(chat_id, "Iltimos, ismingizni matn ko‘rinishida kiriting.")
+                return
+            name = text.strip()
+            self.users[chat_id] = {"name": name}
+            self.states.pop(chat_id, None)
+            self.api.send_message(
+                chat_id,
+                f"Rahmat, <b>{html.escape(name)}</b>! {WELCOME_TEXT}",
+                reply_markup=start_inline_keyboard(),
+            )
+            return
 
         if step == "waiting_for_pizza":
             if not text or not text.strip():
