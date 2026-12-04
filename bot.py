@@ -280,7 +280,7 @@ def size_keyboard() -> dict[str, Any]:
 def location_keyboard() -> dict[str, Any]:
     return {
         "keyboard": [
-            [{"text": "📍 Отправить локацию", "request_location": True}],
+            [{"text": "📍 Joylashuvni yuborish", "request_location": True}],
             [{"text": "❌ Отменить заказ"}],
         ],
         "resize_keyboard": True,
@@ -455,85 +455,35 @@ class PizzaBot:
                 )
                 return
             elif location:
-                self.api.send_message(
+                history = self.storage.get_chat_history(chat_id, limit=4)
+                if not history:
+                    self.api.send_message(
+                        chat_id,
+                        "Локация получена, но заказ не начат. Напишите <b>пица</b> или напишите ИИ-помощнику 🍕",
+                        reply_markup=remove_keyboard(),
+                    )
+                    return
+
+                latitude = float(location["latitude"])
+                longitude = float(location["longitude"])
+                user_record = self.storage.get_user(chat_id)
+                user_name = user_record.get("name", "") if user_record else ""
+                loc_text = f"Yetkazib berish manzilim (GPS): {latitude:.6f}, {longitude:.6f}"
+                self._handle_ai_turn(
                     chat_id,
-                    "Локация получена, но заказ не начат. Напишите <b>пица</b>, чтобы выбрать пиццу и размер 🍕",
-                    reply_markup=remove_keyboard(),
+                    loc_text,
+                    user_name=user_name,
+                    from_user=from_user,
+                    latitude=latitude,
+                    longitude=longitude,
                 )
                 return
             elif text and not text.startswith("/"):
                 user_record = self.storage.get_user(chat_id)
                 user_name = user_record.get("name", "") if user_record else ""
-                self.api.send_chat_action(chat_id, "typing")
-                thinking_msg_id: int | None = None
-                try:
-                    sent_thinking = self.api.send_message(
-                        chat_id, "⏳ Javob tayyorlanmoqda..."
-                    )
-                    if isinstance(sent_thinking, dict):
-                        thinking_msg_id = sent_thinking.get("message_id")
-                except Exception:
-                    pass
-
-                try:
-                    ai_reply, order_data = self.assistant.ask_with_order(
-                        chat_id, text, user_name=user_name
-                    )
-                finally:
-                    if thinking_msg_id is not None:
-                        self.api.delete_message(chat_id, thinking_msg_id)
-
-                if order_data:
-                    pizza = str(order_data.get("pizza") or "").strip()
-                    size_key = str(order_data.get("size") or "medium").strip()
-                    if size_key not in PIZZA_SIZES:
-                        size_key = "medium"
-                    size_label = PIZZA_SIZES[size_key]
-                    try:
-                        qty = max(1, int(order_data.get("quantity") or 1))
-                    except (TypeError, ValueError):
-                        qty = 1
-                    drink = str(order_data.get("drink") or "").strip()
-                    address = str(order_data.get("address") or "Ko'rsatilmagan").strip()
-                    customer_name = user_name or from_user.get("first_name", "")
-                    total_price = calculate_price(pizza, size_key, qty) + (
-                        calculate_drink_price(drink, 1) if drink else 0
-                    )
-                    order_label = f"{pizza} + {drink}" if drink else pizza
-                    order_id = self.storage.create_order(
-                        chat_id=chat_id,
-                        customer_name=customer_name,
-                        pizza=order_label,
-                        size=size_label,
-                        quantity=qty,
-                        address=address,
-                        total_price=total_price,
-                    )
-                    drink_line = f"\n🥤 Ichimlik: <b>{html.escape(drink)}</b>" if drink else ""
-                    confirm = (
-                        f"{html.escape(ai_reply)}\n\n"
-                        f"✅ <b>Buyurtma #{order_id} rasmiylashtirildi!</b>\n"
-                        f"🍕 Pitsa: <b>{html.escape(pizza)}</b> x{qty}\n"
-                        f"📏 O'lcham: <b>{html.escape(size_label)}</b>"
-                        f"{drink_line}\n"
-                        f"📍 Manzil: <b>{html.escape(address)}</b>\n"
-                        f"💰 Jami: <b>{total_price:,} so'm</b>"
-                    )
-                    self.api.send_message(chat_id, confirm)
-                    if self.admin_chat_id:
-                        try:
-                            self.api.send_message(
-                                int(self.admin_chat_id),
-                                f"🆕 <b>AI buyurtma #{order_id}</b> ({html.escape(customer_name or str(chat_id))})\n"
-                                f"🍕 {html.escape(order_label)} x{qty} ({html.escape(size_label)})\n"
-                                f"📍 {html.escape(address)}\n"
-                                f"💰 {total_price:,} so'm",
-                            )
-                        except Exception as exc:
-                            logger.warning("Failed to notify admin of AI order: %s", exc)
-                    return
-
-                self.api.send_message(chat_id, html.escape(ai_reply))
+                self._handle_ai_turn(
+                    chat_id, text, user_name=user_name, from_user=from_user
+                )
                 return
             else:
                 return
@@ -630,6 +580,98 @@ class PizzaBot:
 
             if self.admin_chat_id:
                 self.notify_admin(from_user, pizza, size, latitude, longitude, order_id)
+
+    def _handle_ai_turn(
+        self,
+        chat_id: int,
+        text: str,
+        user_name: str,
+        from_user: dict[str, Any],
+        latitude: float | None = None,
+        longitude: float | None = None,
+    ) -> None:
+        self.api.send_chat_action(chat_id, "typing")
+        thinking_msg_id: int | None = None
+        try:
+            sent_thinking = self.api.send_message(
+                chat_id, "⏳ Javob tayyorlanmoqda..."
+            )
+            if isinstance(sent_thinking, dict):
+                thinking_msg_id = sent_thinking.get("message_id")
+        except Exception:
+            pass
+
+        try:
+            ai_reply, order_data = self.assistant.ask_with_order(
+                chat_id, text, user_name=user_name
+            )
+        finally:
+            if thinking_msg_id is not None:
+                self.api.delete_message(chat_id, thinking_msg_id)
+
+        if order_data:
+            pizza = str(order_data.get("pizza") or "").strip()
+            size_key = str(order_data.get("size") or "medium").strip()
+            if size_key not in PIZZA_SIZES:
+                size_key = "medium"
+            size_label = PIZZA_SIZES[size_key]
+            try:
+                qty = max(1, int(order_data.get("quantity") or 1))
+            except (TypeError, ValueError):
+                qty = 1
+            drink = str(order_data.get("drink") or "").strip()
+            address = str(order_data.get("address") or "Ko'rsatilmagan").strip()
+            customer_name = user_name or from_user.get("first_name", "")
+            total_price = calculate_price(pizza, size_key, qty) + (
+                calculate_drink_price(drink, 1) if drink else 0
+            )
+            order_label = f"{pizza} + {drink}" if drink else pizza
+            order_id = self.storage.create_order(
+                chat_id=chat_id,
+                customer_name=customer_name,
+                pizza=order_label,
+                size=size_label,
+                quantity=qty,
+                address=address,
+                latitude=latitude,
+                longitude=longitude,
+                total_price=total_price,
+            )
+            drink_line = f"\n🥤 Ichimlik: <b>{html.escape(drink)}</b>" if drink else ""
+            confirm = (
+                f"{html.escape(ai_reply)}\n\n"
+                f"✅ <b>Buyurtma #{order_id} rasmiylashtirildi!</b>\n"
+                f"🍕 Pitsa: <b>{html.escape(pizza)}</b> x{qty}\n"
+                f"📏 O'lcham: <b>{html.escape(size_label)}</b>"
+                f"{drink_line}\n"
+                f"📍 Manzil: <b>{html.escape(address)}</b>\n"
+                f"💰 Jami: <b>{total_price:,} so'm</b>"
+            )
+            self.api.send_message(chat_id, confirm, reply_markup=remove_keyboard())
+            if latitude is not None and longitude is not None:
+                self.api.send_location(chat_id, latitude, longitude)
+            if self.admin_chat_id:
+                try:
+                    admin_id = int(self.admin_chat_id)
+                    self.api.send_message(
+                        admin_id,
+                        f"🆕 <b>AI buyurtma #{order_id}</b> ({html.escape(customer_name or str(chat_id))})\n"
+                        f"🍕 {html.escape(order_label)} x{qty} ({html.escape(size_label)})\n"
+                        f"📍 {html.escape(address)}\n"
+                        f"💰 {total_price:,} so'm",
+                    )
+                    if latitude is not None and longitude is not None:
+                        self.api.send_location(admin_id, latitude, longitude)
+                except Exception as exc:
+                    logger.warning("Failed to notify admin of AI order: %s", exc)
+            return
+
+        asks_address = any(
+            kw in ai_reply.lower()
+            for kw in ("manzil", "joylashuv", "адрес", "локац")
+        )
+        reply_markup = location_keyboard() if asks_address else None
+        self.api.send_message(chat_id, html.escape(ai_reply), reply_markup=reply_markup)
 
     def notify_admin(
         self,
