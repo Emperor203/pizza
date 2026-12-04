@@ -51,12 +51,27 @@ class handler(BaseHTTPRequestHandler):
         except (TypeError, ValueError):
             quantity = 1
 
-        if not pizza or not address:
+        raw_lat = data.get("latitude")
+        raw_lon = data.get("longitude")
+        latitude: float | None = None
+        longitude: float | None = None
+        if raw_lat is not None and raw_lon is not None:
+            try:
+                latitude = float(raw_lat)
+                longitude = float(raw_lon)
+            except (TypeError, ValueError):
+                latitude = None
+                longitude = None
+
+        if not pizza or (not address and (latitude is None or longitude is None)):
             self._send_json(
                 400,
-                {"ok": False, "error": "Pizza va manzil kiritilishi shart."},
+                {"ok": False, "error": "Pizza va manzil (yoki GPS joylashuv) kiritilishi shart."},
             )
             return
+
+        if not address and latitude is not None and longitude is not None:
+            address = f"GPS: {latitude:.6f}, {longitude:.6f}"
 
         storage = Storage()
         if chat_id and customer_name:
@@ -70,6 +85,8 @@ class handler(BaseHTTPRequestHandler):
             size=size_label,
             quantity=quantity,
             address=address,
+            latitude=latitude,
+            longitude=longitude,
             total_price=total_price,
         )
 
@@ -77,29 +94,42 @@ class handler(BaseHTTPRequestHandler):
         admin_chat_id = os.getenv("ADMIN_CHAT_ID", "").strip()
         if token:
             api = TelegramAPI(token, default_timeout=10)
+            loc_line = ""
+            if latitude is not None and longitude is not None:
+                maps_url = f"https://maps.google.com/?q={latitude},{longitude}"
+                loc_line = f'\n🗺 <a href="{maps_url}">Xaritada ochish</a>'
+
             summary = (
                 f"✅ <b>Buyurtma #{order_id} qabul qilindi!</b>\n\n"
                 f"🍕 Pitsa: <b>{html.escape(pizza)}</b> x{quantity}\n"
                 f"📏 O'lcham: <b>{html.escape(size_label)}</b>\n"
-                f"📍 Manzil: <b>{html.escape(address)}</b>\n"
+                f"📍 Manzil: <b>{html.escape(address)}</b>"
+                f"{loc_line}\n"
                 f"💰 Jami: <b>{total_price:,} so'm</b>"
             )
             if chat_id > 0:
                 try:
-                    api.send_message(chat_id, summary)
+                    api.send_message(chat_id, summary, disable_web_page_preview=True)
+                    if latitude is not None and longitude is not None:
+                        api.send_location(chat_id, latitude, longitude)
                 except Exception as exc:
                     logger.warning("Failed to notify user %s: %s", chat_id, exc)
             if admin_chat_id:
                 try:
+                    admin_id = int(admin_chat_id)
                     api.send_message(
-                        int(admin_chat_id),
+                        admin_id,
                         f"🆕 <b>Mini App buyurtma #{order_id}</b>\n"
                         f"👤 Mijoz: <b>{html.escape(customer_name or str(chat_id))}</b>\n\n"
                         f"🍕 Pitsa: <b>{html.escape(pizza)}</b> x{quantity}\n"
                         f"📏 O'lcham: <b>{html.escape(size_label)}</b>\n"
-                        f"📍 Manzil: <b>{html.escape(address)}</b>\n"
+                        f"📍 Manzil: <b>{html.escape(address)}</b>"
+                        f"{loc_line}\n"
                         f"💰 Jami: <b>{total_price:,} so'm</b>",
+                        disable_web_page_preview=True,
                     )
+                    if latitude is not None and longitude is not None:
+                        api.send_location(admin_id, latitude, longitude)
                 except Exception as exc:
                     logger.warning("Failed to notify admin: %s", exc)
 

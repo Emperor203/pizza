@@ -206,8 +206,12 @@
         <input id="orderName" type="text" placeholder="Ismingiz" required />
       </div>
       <div>
-        <label for="orderAddress">Manzil va telefon</label>
-        <textarea id="orderAddress" rows="2" placeholder="Masalan: Chilonzor 5, 12-uy, +99890..." required></textarea>
+        <label for="orderAddress">Manzil va telefon (ixtiyoriy, agar GPS aniqlansa)</label>
+        <textarea id="orderAddress" rows="2" placeholder="Masalan: Chilonzor 5, 12-uy, +99890..."></textarea>
+        <div style="display:flex;align-items:center;gap:8px;margin-top:8px;">
+          <button type="button" class="btn" id="detectLocBtn" style="background:rgba(255,107,53,0.18);color:var(--accent);">📍 Joylashuvni aniqlash</button>
+          <span id="locStatus" style="font-size:12px;color:var(--muted);"></span>
+        </div>
       </div>
       <div class="total-box">
         <span>Jami:</span>
@@ -241,10 +245,40 @@
     let menuData = [];
     let sizesData = {};
     let quantity = 1;
+    let userLat = null;
+    let userLon = null;
+    let locRequested = false;
+
+    function detectLocation(manual = false) {
+      const status = document.getElementById('locStatus');
+      if (!navigator.geolocation) {
+        if (manual) status.textContent = 'GPS qo‘llab-quvvatlanmaydi';
+        return;
+      }
+      status.textContent = 'Joylashuv aniqlanmoqda...';
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          userLat = Number(pos.coords.latitude.toFixed(6));
+          userLon = Number(pos.coords.longitude.toFixed(6));
+          status.textContent = `📍 ${userLat}, ${userLon}`;
+        },
+        () => {
+          if (manual) status.textContent = 'Joylashuvga ruxsat berilmadi';
+          else status.textContent = '';
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    }
+
+    document.getElementById('detectLocBtn').addEventListener('click', () => detectLocation(true));
 
     function switchTab(name) {
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
       document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === `tab-${name}`));
+      if (name === 'order' && !locRequested) {
+        locRequested = true;
+        detectLocation(false);
+      }
     }
 
     document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -337,6 +371,14 @@
       statusEl.className = 'status-msg';
       btn.disabled = true;
 
+      const addr = document.getElementById('orderAddress').value.trim();
+      if (!addr && (userLat === null || userLon === null)) {
+        statusEl.textContent = 'Manzil kiriting yoki 📍 Joylashuvni aniqlash tugmasini bosing.';
+        statusEl.className = 'status-msg err';
+        btn.disabled = false;
+        return;
+      }
+
       try {
         const res = await fetch('/api/order', {
           method: 'POST',
@@ -347,7 +389,9 @@
             size: document.getElementById('orderSize').value,
             quantity,
             customer_name: document.getElementById('orderName').value.trim(),
-            address: document.getElementById('orderAddress').value.trim(),
+            address: addr,
+            latitude: userLat,
+            longitude: userLon,
           }),
         });
         const data = await res.json();
