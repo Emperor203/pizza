@@ -235,22 +235,25 @@ def is_pizza_trigger(text: str | None) -> bool:
 
 
 def start_inline_keyboard(webapp_url: str = "") -> dict[str, Any]:
-    rows: list[list[dict[str, Any]]] = [
-        [
-            {"text": "🍕 Menyu", "callback_data": "action:menu"},
-            {"text": "🛒 Buyurtma berish", "callback_data": "action:order"},
-        ]
-    ]
     if webapp_url:
-        rows.append(
-            [
-                {
-                    "text": "📱 Ilovani ochish (Menyu / Buyurtma / AI)",
-                    "web_app": {"url": webapp_url},
-                }
+        base = webapp_url.rstrip("/")
+        return {
+            "inline_keyboard": [
+                [
+                    {"text": "🍕 Menyu", "web_app": {"url": f"{base}?tab=menu"}},
+                    {"text": "🛒 Buyurtma berish", "web_app": {"url": f"{base}?tab=order"}},
+                ]
             ]
-        )
-    return {"inline_keyboard": rows}
+        }
+
+    return {
+        "inline_keyboard": [
+            [
+                {"text": "🍕 Menyu", "callback_data": "action:menu"},
+                {"text": "🛒 Buyurtma berish", "callback_data": "action:order"},
+            ]
+        ]
+    }
 
 
 def size_keyboard() -> dict[str, Any]:

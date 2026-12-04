@@ -33,7 +33,7 @@
     header span { font-size: 13px; color: var(--muted); }
     .tabs {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(2, 1fr);
       gap: 8px;
       margin-bottom: 16px;
       background: var(--card);
@@ -177,7 +177,6 @@
   <div class="tabs">
     <button class="tab-btn active" data-tab="menu">🍕 Menyu</button>
     <button class="tab-btn" data-tab="order">🛒 Buyurtma</button>
-    <button class="tab-btn" data-tab="ai">🤖 AI Yordamchi</button>
   </div>
 
   <section id="tab-menu" class="panel active">
@@ -216,16 +215,6 @@
       </div>
       <button type="submit" class="btn" id="orderSubmitBtn">Buyurtma berish</button>
       <div id="orderStatus" class="status-msg"></div>
-    </form>
-  </section>
-
-  <section id="tab-ai" class="panel">
-    <div id="chatBox" class="chat-box">
-      <div class="msg model">Salom! Men Pizza Bot AI yordamchisiman 🍕 Qanday pitsa tanlashda yordam beray?</div>
-    </div>
-    <form id="aiForm" class="chat-input-row">
-      <input id="aiInput" type="text" placeholder="Savol yozing (masalan: Achchiq pitsa bormi?)" autocomplete="off" />
-      <button type="submit" class="btn" id="aiSendBtn">Yuborish</button>
     </form>
   </section>
 
@@ -378,55 +367,12 @@
       }
     });
 
-    function appendChat(role, text) {
-      const box = document.getElementById('chatBox');
-      const div = document.createElement('div');
-      div.className = `msg ${role}`;
-      div.textContent = text;
-      box.appendChild(div);
-      box.scrollTop = box.scrollHeight;
+    const initialTab = new URLSearchParams(window.location.search).get('tab');
+    if (initialTab === 'order' || initialTab === 'menu') {
+      switchTab(initialTab);
     }
-
-    async function loadChatHistory() {
-      try {
-        const res = await fetch(`/api/ai?chat_id=${encodeURIComponent(chatId)}`);
-        const data = await res.json();
-        if (data.ok && Array.isArray(data.history) && data.history.length > 0) {
-          const box = document.getElementById('chatBox');
-          box.innerHTML = '';
-          data.history.forEach(m => appendChat(m.role === 'model' ? 'model' : 'user', m.content));
-        }
-      } catch {}
-    }
-
-    document.getElementById('aiForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const input = document.getElementById('aiInput');
-      const btn = document.getElementById('aiSendBtn');
-      const msg = input.value.trim();
-      if (!msg) return;
-
-      appendChat('user', msg);
-      input.value = '';
-      btn.disabled = true;
-
-      try {
-        const res = await fetch('/api/ai', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ chat_id: chatId, message: msg, user_name: userName }),
-        });
-        const data = await res.json();
-        appendChat('model', data.reply || 'Javob olinmadi.');
-      } catch {
-        appendChat('model', "Server bilan bog'lanishda xatolik yuz berdi.");
-      } finally {
-        btn.disabled = false;
-      }
-    });
 
     loadMenu();
-    loadChatHistory();
   </script>
 </body>
 </html>
