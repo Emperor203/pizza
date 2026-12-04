@@ -65,7 +65,8 @@ class GeminiAssistant:
             "contents": contents,
             "generationConfig": {
                 "temperature": 0.6,
-                "maxOutputTokens": 220,
+                "maxOutputTokens": 1024,
+                "thinkingConfig": {"thinkingLevel": "minimal"},
             },
         }
         data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -75,7 +76,7 @@ class GeminiAssistant:
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=7) as resp:
+        with urllib.request.urlopen(req, timeout=12) as resp:
             body = json.loads(resp.read().decode("utf-8"))
 
         candidates = body.get("candidates") or []
