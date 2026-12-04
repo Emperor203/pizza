@@ -1,0 +1,335 @@
+import json
+import logging
+import os
+from pathlib import Path
+from typing import Any
+
+logger = logging.getLogger(__name__)
+
+try:
+    import psycopg2
+    from psycopg2.extras import RealDictCursor
+except ImportError:
+    psycopg2 = None  # type: ignore[assignment]
+    RealDictCursor = None  # type: ignore[assignment]
+
+
+class Storage:
+    """Stores users, bot states, AI chat history, and orders in Neon Postgres (with local JSON fallback)."""
+
+    def __init__(
+        self,
+        database_url: str | None = None,
+        fallback_dir: Path | None = None,
+    ) -> None:
+        raw_url = (database_url if database_url is not None else os.getenv("DATABASE_URL", "")).strip()
+        if raw_url.startswith("postgres://"):
+            raw_url = "postgresql://" + raw_url[len("postgres://"):]
+        self.database_url = raw_url
+        self.fallback_dir = fallback_dir or Path("/tmp/pizza_bot_data")
+        self._schema_ready = False
+
+    @property
+    def uses_postgres(self) -> bool:
+        return bool(self.database_url and psycopg2 is not None)
+
+    def _connect(self):
+        conn = psycopg2.connect(self.database_url)
+        if not self._schema_ready:
+            self._init_schema(conn)
+            self._schema_ready = True
+        return conn
+
+    def _init_schema(self, conn) -> None:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS users (
+                    chat_id BIGINT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    username TEXT DEFAULT '',
+                    created_at TIMESTAMPTZ DEFAULT NOW(),
+                    updated_at TIMESTAMPTZ DEFAULT NOW()
+                );
+
+                CREATE TABLE IF NOT EXISTS bot_states (
+                    chat_id BIGINT PRIMARY KEY,
+                    state_json TEXT NOT NULL,
+                    updated_at TIMESTAMPTZ DEFAULT NOW()
+                );
+
+                CREATE TABLE IF NOT EXISTS chat_messages (
+                    id SERIAL PRIMARY KEY,
+                    chat_id BIGINT NOT NULL,
+                    role TEXT NOT NULL,
+                    content TEXT NOT NULL,
+                    created_at TIMESTAMPTZ DEFAULT NOW()
+                );
+                CREATE INDEX IF NOT EXISTS idx_chat_messages_chat_id
+                    ON chat_messages (chat_id, id DESC);
+
+                CREATE TABLE IF NOT EXISTS orders (
+                    id SERIAL PRIMARY KEY,
+                    chat_id BIGINT NOT NULL,
+                    customer_name TEXT DEFAULT '',
+                    pizza TEXT NOT NULL,
+                    size TEXT NOT NULL,
+                    quantity INT DEFAULT 1,
+                    address TEXT DEFAULT '',
+                    latitude DOUBLE PRECISION,
+                    longitude DOUBLE PRECISION,
+                    total_price INT DEFAULT 0,
+                    status TEXT DEFAULT 'new',
+                    created_at TIMESTAMPTZ DEFAULT NOW()
+                );
+                """
+            )
+        conn.commit()
+
+    # ---------- Local JSON fallback helpers ----------
+
+    def _json_path(self, name: str) -> Path:
+        self.fallback_dir.mkdir(parents=True, exist_ok=True)
+        return self.fallback_dir / f"{name}.json"
+
+    def _read_json(self, name: str, default: Any) -> Any:
+        path = self._json_path(name)
+        if not path.exists():
+            return default
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            return default
+
+    def _write_json(self, name: str, data: Any) -> None:
+        try:
+            path = self._json_path(name)
+            path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        except Exception as exc:
+            logger.warning("Failed to write fallback JSON %s: %s", name, exc)
+
+    # ---------- Users ----------
+
+    def get_user(self, chat_id: int) -> dict[str, Any] | None:
+        if self.uses_postgres:
+            with self._connect() as conn, conn.cursor(cursor_factory=RealDictCursor) as cur:
+                cur.execute(
+                    "SELECT chat_id, name, username FROM users WHERE chat_id = %s",
+                    (chat_id,),
+                )
+                row = cur.fetchone()
+                return dict(row) if row else None
+
+        users = self._read_json("users", {})
+        rec = users.get(str(chat_id))
+        return dict(rec) if isinstance(rec, dict) else None
+
+    def save_user(self, chat_id: int, name: str, username: str = "") -> None:
+        if self.uses_postgres:
+            with self._connect() as conn, conn.cursor() as cur:
+                cur.execute(
+                    """
+                    INSERT INTO users (chat_id, name, username, updated_at)
+                    VALUES (%s, %s, %s, NOW())
+                    ON CONFLICT (chat_id) DO UPDATE
+                    SET name = EXCLUDED.name,
+                        username = COALESCE(NULLIF(EXCLUDED.username, ''), users.username),
+                        updated_at = NOW()
+                    """,
+                    (chat_id, name, username),
+                )
+                conn.commit()
+            return
+
+        users = self._read_json("users", {})
+        users[str(chat_id)] = {"chat_id": chat_id, "name": name, "username": username}
+        self._write_json("users", users)
+
+    # ---------- Bot step states ----------
+
+    def get_state(self, chat_id: int) -> dict[str, Any] | None:
+        if self.uses_postgres:
+            with self._connect() as conn, conn.cursor() as cur:
+                cur.execute(
+                    "SELECT state_json FROM bot_states WHERE chat_id = %s",
+                    (chat_id,),
+                )
+                row = cur.fetchone()
+                if not row:
+                    return None
+                try:
+                    data = json.loads(row[0])
+                    return data if isinstance(data, dict) else None
+                except Exception:
+                    return None
+
+        states = self._read_json("states", {})
+        rec = states.get(str(chat_id))
+        return dict(rec) if isinstance(rec, dict) else None
+
+    def set_state(self, chat_id: int, state: dict[str, Any] | None) -> None:
+        if self.uses_postgres:
+            with self._connect() as conn, conn.cursor() as cur:
+                if state is None:
+                    cur.execute("DELETE FROM bot_states WHERE chat_id = %s", (chat_id,))
+                else:
+                    cur.execute(
+                        """
+                        INSERT INTO bot_states (chat_id, state_json, updated_at)
+                        VALUES (%s, %s, NOW())
+                        ON CONFLICT (chat_id) DO UPDATE
+                        SET state_json = EXCLUDED.state_json, updated_at = NOW()
+                        """,
+                        (chat_id, json.dumps(state, ensure_ascii=False)),
+                    )
+                conn.commit()
+            return
+
+        states = self._read_json("states", {})
+        if state is None:
+            states.pop(str(chat_id), None)
+        else:
+            states[str(chat_id)] = state
+        self._write_json("states", states)
+
+    # ---------- AI chat history ----------
+
+    def append_chat_message(self, chat_id: int, role: str, content: str) -> None:
+        if self.uses_postgres:
+            with self._connect() as conn, conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO chat_messages (chat_id, role, content) VALUES (%s, %s, %s)",
+                    (chat_id, role, content),
+                )
+                conn.commit()
+            return
+
+        history = self._read_json("chat_messages", {})
+        items = history.get(str(chat_id), [])
+        items.append({"role": role, "content": content})
+        history[str(chat_id)] = items[-40:]
+        self._write_json("chat_messages", history)
+
+    def get_chat_history(self, chat_id: int, limit: int = 20) -> list[dict[str, str]]:
+        if self.uses_postgres:
+            with self._connect() as conn, conn.cursor(cursor_factory=RealDictCursor) as cur:
+                cur.execute(
+                    """
+                    SELECT role, content
+                    FROM (
+                        SELECT id, role, content
+                        FROM chat_messages
+                        WHERE chat_id = %s
+                        ORDER BY id DESC
+                        LIMIT %s
+                    ) sub
+                    ORDER BY id ASC
+                    """,
+                    (chat_id, limit),
+                )
+                return [{"role": r["role"], "content": r["content"]} for r in cur.fetchall()]
+
+        history = self._read_json("chat_messages", {})
+        items = history.get(str(chat_id), [])
+        return [
+            {"role": str(m["role"]), "content": str(m["content"])}
+            for m in items[-limit:]
+            if isinstance(m, dict)
+        ]
+
+    def clear_chat_history(self, chat_id: int) -> None:
+        if self.uses_postgres:
+            with self._connect() as conn, conn.cursor() as cur:
+                cur.execute("DELETE FROM chat_messages WHERE chat_id = %s", (chat_id,))
+                conn.commit()
+            return
+
+        history = self._read_json("chat_messages", {})
+        history.pop(str(chat_id), None)
+        self._write_json("chat_messages", history)
+
+    # ---------- Orders ----------
+
+    def create_order(
+        self,
+        chat_id: int,
+        customer_name: str,
+        pizza: str,
+        size: str,
+        quantity: int = 1,
+        address: str = "",
+        latitude: float | None = None,
+        longitude: float | None = None,
+        total_price: int = 0,
+    ) -> int:
+        if self.uses_postgres:
+            with self._connect() as conn, conn.cursor() as cur:
+                cur.execute(
+                    """
+                    INSERT INTO orders (
+                        chat_id, customer_name, pizza, size, quantity,
+                        address, latitude, longitude, total_price
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    RETURNING id
+                    """,
+                    (
+                        chat_id,
+                        customer_name,
+                        pizza,
+                        size,
+                        quantity,
+                        address,
+                        latitude,
+                        longitude,
+                        total_price,
+                    ),
+                )
+                order_id = int(cur.fetchone()[0])
+                conn.commit()
+                return order_id
+
+        orders = self._read_json("orders", [])
+        order_id = len(orders) + 1
+        orders.append(
+            {
+                "id": order_id,
+                "chat_id": chat_id,
+                "customer_name": customer_name,
+                "pizza": pizza,
+                "size": size,
+                "quantity": quantity,
+                "address": address,
+                "latitude": latitude,
+                "longitude": longitude,
+                "total_price": total_price,
+                "status": "new",
+            }
+        )
+        self._write_json("orders", orders)
+        return order_id
+
+    def get_user_orders(self, chat_id: int, limit: int = 10) -> list[dict[str, Any]]:
+        if self.uses_postgres:
+            with self._connect() as conn, conn.cursor(cursor_factory=RealDictCursor) as cur:
+                cur.execute(
+                    """
+                    SELECT id, pizza, size, quantity, address, total_price, status, created_at
+                    FROM orders
+                    WHERE chat_id = %s
+                    ORDER BY id DESC
+                    LIMIT %s
+                    """,
+                    (chat_id, limit),
+                )
+                rows = []
+                for r in cur.fetchall():
+                    item = dict(r)
+                    if item.get("created_at"):
+                        item["created_at"] = item["created_at"].isoformat()
+                    rows.append(item)
+                return rows
+
+        orders = self._read_json("orders", [])
+        user_orders = [o for o in orders if o.get("chat_id") == chat_id]
+        return list(reversed(user_orders[-limit:]))

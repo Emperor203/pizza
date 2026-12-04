@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Pizza Bot — Mini App</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: var(--tg-theme-bg-color, #0f1117);
+      --card: var(--tg-theme-secondary-bg-color, #181c26);
+      --text: var(--tg-theme-text-color, #f4f6fb);
+      --muted: var(--tg-theme-hint-color, #9aa3b5);
+      --accent: var(--tg-theme-button-color, #ff6b35);
+      --accent-text: var(--tg-theme-button-text-color, #ffffff);
+      --border: rgba(255, 255, 255, 0.08);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 14px 14px 86px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    header h1 { font-size: 20px; font-weight: 700; }
+    header span { font-size: 13px; color: var(--muted); }
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+      background: var(--card);
+      padding: 6px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 10px 6px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: var(--accent-text);
+    }
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .menu-grid { display: grid; gap: 12px; }
+    .pizza-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+    }
+    .pizza-top { display: flex; gap: 12px; align-items: flex-start; }
+    .pizza-emoji {
+      font-size: 34px;
+      width: 52px;
+      height: 52px;
+      display: grid;
+      place-items: center;
+      background: rgba(255, 107, 53, 0.14);
+      border-radius: 12px;
+      flex-shrink: 0;
+    }
+    .pizza-title { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+    .pizza-desc { font-size: 13px; color: var(--muted); line-height: 1.4; }
+    .pizza-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    .price-tag { font-size: 14px; font-weight: 700; color: var(--accent); }
+    .btn {
+      border: none;
+      background: var(--accent);
+      color: var(--accent-text);
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .form-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      display: grid;
+      gap: 12px;
+    }
+    label { font-size: 13px; color: var(--muted); display: block; margin-bottom: 5px; }
+    input, select, textarea {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+    }
+    .qty-row { display: flex; align-items: center; gap: 12px; }
+    .qty-btn {
+      width: 36px; height: 36px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 18px;
+      cursor: pointer;
+    }
+    .total-box {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 16px;
+      font-weight: 700;
+      padding: 10px 12px;
+      background: rgba(255, 107, 53, 0.12);
+      border-radius: 10px;
+    }
+    .status-msg { font-size: 13px; padding: 10px; border-radius: 10px; display: none; }
+    .status-msg.ok { display: block; background: rgba(46, 204, 113, 0.15); color: #2ecc71; }
+    .status-msg.err { display: block; background: rgba(231, 76, 60, 0.15); color: #e74c3c; }
+
+    .chat-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+      height: 55vh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .msg {
+      max-width: 84%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 14px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+    }
+    .msg.user { align-self: flex-end; background: var(--accent); color: var(--accent-text); }
+    .msg.model { align-self: flex-start; background: var(--bg); border: 1px solid var(--border); }
+    .chat-input-row { display: flex; gap: 8px; }
+    .chat-input-row input { flex: 1; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🍕 Pizza Bot</h1>
+    <span id="userGreeting">Xush kelibsiz!</span>
+  </header>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="menu">🍕 Menyu</button>
+    <button class="tab-btn" data-tab="order">🛒 Buyurtma</button>
+    <button class="tab-btn" data-tab="ai">🤖 AI Yordamchi</button>
+  </div>
+
+  <section id="tab-menu" class="panel active">
+    <div id="menuList" class="menu-grid"></div>
+  </section>
+
+  <section id="tab-order" class="panel">
+    <form id="orderForm" class="form-card">
+      <div>
+        <label for="orderPizza">Pitsa</label>
+        <select id="orderPizza"></select>
+      </div>
+      <div>
+        <label for="orderSize">O'lcham</label>
+        <select id="orderSize"></select>
+      </div>
+      <div>
+        <label>Soni</label>
+        <div class="qty-row">
+          <button type="button" class="qty-btn" id="qtyMinus">-</button>
+          <strong id="qtyVal">1</strong>
+          <button type="button" class="qty-btn" id="qtyPlus">+</button>
+        </div>
+      </div>
+      <div>
+        <label for="orderName">Ismingiz</label>
+        <input id="orderName" type="text" placeholder="Ismingiz" required />
+      </div>
+      <div>
+        <label for="orderAddress">Manzil va telefon</label>
+        <textarea id="orderAddress" rows="2" placeholder="Masalan: Chilonzor 5, 12-uy, +99890..." required></textarea>
+      </div>
+      <div class="total-box">
+        <span>Jami:</span>
+        <span id="orderTotal">0 so'm</span>
+      </div>
+      <button type="submit" class="btn" id="orderSubmitBtn">Buyurtma berish</button>
+      <div id="orderStatus" class="status-msg"></div>
+    </form>
+  </section>
+
+  <section id="tab-ai" class="panel">
+    <div id="chatBox" class="chat-box">
+      <div class="msg model">Salom! Men Pizza Bot AI yordamchisiman 🍕 Qanday pitsa tanlashda yordam beray?</div>
+    </div>
+    <form id="aiForm" class="chat-input-row">
+      <input id="aiInput" type="text" placeholder="Savol yozing (masalan: Achchiq pitsa bormi?)" autocomplete="off" />
+      <button type="submit" class="btn" id="aiSendBtn">Yuborish</button>
+    </form>
+  </section>
+
+  <script>
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
+
+    const tgUser = tg?.initDataUnsafe?.user || {};
+    let chatId = tgUser.id || Number(localStorage.getItem('pizza_guest_id') || 0);
+    if (!chatId) {
+      chatId = Math.floor(100000000 + Math.random() * 900000000);
+      localStorage.setItem('pizza_guest_id', String(chatId));
+    }
+    const userName = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ') || '';
+
+    if (userName) {
+      document.getElementById('userGreeting').textContent = `Salom, ${userName}!`;
+      document.getElementById('orderName').value = userName;
+    }
+
+    let menuData = [];
+    let sizesData = {};
+    let quantity = 1;
+
+    function switchTab(name) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+      document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === `tab-${name}`));
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    function formatPrice(num) {
+      return Number(num || 0).toLocaleString('ru-RU') + " so'm";
+    }
+
+    function updateOrderTotal() {
+      const pizzaId = document.getElementById('orderPizza').value;
+      const sizeKey = document.getElementById('orderSize').value;
+      const item = menuData.find(p => p.name === pizzaId);
+      const unit = item ? (item.prices[sizeKey] || 0) : 0;
+      document.getElementById('orderTotal').textContent = formatPrice(unit * quantity);
+    }
+
+    async function loadMenu() {
+      const res = await fetch('/api/menu');
+      const data = await res.json();
+      menuData = data.menu || [];
+      sizesData = data.sizes || {};
+
+      const menuList = document.getElementById('menuList');
+      const pizzaSelect = document.getElementById('orderPizza');
+      const sizeSelect = document.getElementById('orderSize');
+
+      menuList.innerHTML = '';
+      pizzaSelect.innerHTML = '';
+      sizeSelect.innerHTML = '';
+
+      Object.entries(sizesData).forEach(([k, label]) => {
+        const opt = document.createElement('option');
+        opt.value = k;
+        opt.textContent = label;
+        sizeSelect.appendChild(opt);
+      });
+      sizeSelect.value = 'medium';
+
+      menuData.forEach(item => {
+        const opt = document.createElement('option');
+        opt.value = item.name;
+        opt.textContent = `${item.emoji} ${item.name}`;
+        pizzaSelect.appendChild(opt);
+
+        const card = document.createElement('div');
+        card.className = 'pizza-card';
+        card.innerHTML = `
+          <div class="pizza-top">
+            <div class="pizza-emoji">${item.emoji}</div>
+            <div>
+              <div class="pizza-title">${item.name}</div>
+              <div class="pizza-desc">${item.description}</div>
+            </div>
+          </div>
+          <div class="pizza-bottom">
+            <div class="price-tag">dan ${formatPrice(item.prices.small)}</div>
+            <button class="btn select-pizza-btn" type="button">Tanlash</button>
+          </div>
+        `;
+        card.querySelector('.select-pizza-btn').addEventListener('click', () => {
+          pizzaSelect.value = item.name;
+          updateOrderTotal();
+          switchTab('order');
+        });
+        menuList.appendChild(card);
+      });
+
+      updateOrderTotal();
+    }
+
+    document.getElementById('orderPizza').addEventListener('change', updateOrderTotal);
+    document.getElementById('orderSize').addEventListener('change', updateOrderTotal);
+    document.getElementById('qtyMinus').addEventListener('click', () => {
+      if (quantity > 1) quantity--;
+      document.getElementById('qtyVal').textContent = quantity;
+      updateOrderTotal();
+    });
+    document.getElementById('qtyPlus').addEventListener('click', () => {
+      quantity++;
+      document.getElementById('qtyVal').textContent = quantity;
+      updateOrderTotal();
+    });
+
+    document.getElementById('orderForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('orderSubmitBtn');
+      const statusEl = document.getElementById('orderStatus');
+      statusEl.className = 'status-msg';
+      btn.disabled = true;
+
+      try {
+        const res = await fetch('/api/order', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chat_id: chatId,
+            pizza: document.getElementById('orderPizza').value,
+            size: document.getElementById('orderSize').value,
+            quantity,
+            customer_name: document.getElementById('orderName').value.trim(),
+            address: document.getElementById('orderAddress').value.trim(),
+          }),
+        });
+        const data = await res.json();
+        if (data.ok) {
+          statusEl.textContent = `✅ Buyurtma #${data.order_id} qabul qilindi! Jami: ${formatPrice(data.total_price)}`;
+          statusEl.className = 'status-msg ok';
+          document.getElementById('orderAddress').value = '';
+        } else {
+          statusEl.textContent = data.error || 'Xatolik yuz berdi';
+          statusEl.className = 'status-msg err';
+        }
+      } catch {
+        statusEl.textContent = 'Server bilan aloqa xatosi';
+        statusEl.className = 'status-msg err';
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    function appendChat(role, text) {
+      const box = document.getElementById('chatBox');
+      const div = document.createElement('div');
+      div.className = `msg ${role}`;
+      div.textContent = text;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function loadChatHistory() {
+      try {
+        const res = await fetch(`/api/ai?chat_id=${encodeURIComponent(chatId)}`);
+        const data = await res.json();
+        if (data.ok && Array.isArray(data.history) && data.history.length > 0) {
+          const box = document.getElementById('chatBox');
+          box.innerHTML = '';
+          data.history.forEach(m => appendChat(m.role === 'model' ? 'model' : 'user', m.content));
+        }
+      } catch {}
+    }
+
+    document.getElementById('aiForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('aiInput');
+      const btn = document.getElementById('aiSendBtn');
+      const msg = input.value.trim();
+      if (!msg) return;
+
+      appendChat('user', msg);
+      input.value = '';
+      btn.disabled = true;
+
+      try {
+        const res = await fetch('/api/ai', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ chat_id: chatId, message: msg, user_name: userName }),
+        });
+        const data = await res.json();
+        appendChat('model', data.reply || 'Javob olinmadi.');
+      } catch {
+        appendChat('model', "Server bilan bog'lanishda xatolik yuz berdi.");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    loadMenu();
+    loadChatHistory();
+  </script>
+</body>
+</html>

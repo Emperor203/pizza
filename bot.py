@@ -12,6 +12,10 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from gemini_ai import GeminiAssistant
+from menu_data import PIZZA_SIZES, calculate_price
+from storage import Storage
+
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s - %(levelname)s - %(message)s",
@@ -20,15 +24,6 @@ logger = logging.getLogger(__name__)
 
 BOT_NAME = "Pizza bot"
 WELCOME_TEXT = f"Assalomu alaykum! {BOT_NAME}ga xush kelibsiz! 🍕"
-
-PIZZA_SIZES = {
-    "small": "25 см (Маленькая)",
-    "medium": "30 см (Средняя)",
-    "large": "35 см (Большая)",
-}
-
-STATE_FILE = Path("/tmp/pizza_bot_states.json")
-USERS_FILE = Path("/tmp/pizza_bot_users.json")
 PIZZA_PHOTO_PATH = Path(__file__).resolve().parent / "assets" / "pizza.jpg"
 
 
@@ -44,6 +39,19 @@ def load_env(env_path: Path) -> None:
         value = value.strip().strip('"').strip("'")
         if key and key not in os.environ:
             os.environ[key] = value
+
+
+def resolve_webapp_url() -> str:
+    explicit = os.getenv("WEBAPP_URL", "").strip()
+    if explicit:
+        return explicit
+    prod_domain = os.getenv("VERCEL_PROJECT_PRODUCTION_URL", "").strip()
+    if prod_domain:
+        return f"https://{prod_domain}/app"
+    vercel_url = os.getenv("VERCEL_URL", "").strip()
+    if vercel_url:
+        return f"https://{vercel_url}/app"
+    return ""
 
 
 class TelegramAPI:
@@ -191,13 +199,13 @@ def _normalize_pizza_word(word: str) -> str:
 
 
 def is_pizza_trigger(text: str | None) -> bool:
-    if not text:
+    if not text or "?" in text:
         return False
     cleaned = re.sub(r"[^\w\s]", " ", text.lower()).strip()
     if not cleaned:
         return False
     words = cleaned.split()
-    if len(words) > 3:
+    if len(words) > 2:
         return False
 
     exact_forms = {
@@ -226,15 +234,23 @@ def is_pizza_trigger(text: str | None) -> bool:
     return False
 
 
-def start_inline_keyboard() -> dict[str, Any]:
-    return {
-        "inline_keyboard": [
-            [
-                {"text": "🍕 Menyu", "callback_data": "action:menu"},
-                {"text": "🛒 Buyurtma berish", "callback_data": "action:order"},
-            ]
+def start_inline_keyboard(webapp_url: str = "") -> dict[str, Any]:
+    rows: list[list[dict[str, Any]]] = [
+        [
+            {"text": "🍕 Menyu", "callback_data": "action:menu"},
+            {"text": "🛒 Buyurtma berish", "callback_data": "action:order"},
         ]
-    }
+    ]
+    if webapp_url:
+        rows.append(
+            [
+                {
+                    "text": "📱 Ilovani ochish (Menyu / Buyurtma / AI)",
+                    "web_app": {"url": webapp_url},
+                }
+            ]
+        )
+    return {"inline_keyboard": rows}
 
 
 def size_keyboard() -> dict[str, Any]:
@@ -273,65 +289,21 @@ class PizzaBot:
         self,
         api: TelegramAPI,
         admin_chat_id: str = "",
-        state_file: Path | None = STATE_FILE,
-        users_file: Path | None = USERS_FILE,
+        storage: Storage | None = None,
+        assistant: GeminiAssistant | None = None,
+        webapp_url: str | None = None,
     ) -> None:
         self.api = api
         self.admin_chat_id = admin_chat_id.strip()
-        self.state_file = state_file
-        self.users_file = users_file
-        self.states: dict[int, dict[str, str]] = self._load_states()
-        self.users: dict[int, dict[str, Any]] = self._load_users()
-
-    def _load_users(self) -> dict[int, dict[str, Any]]:
-        if not self.users_file or not self.users_file.exists():
-            return {}
-        try:
-            raw = json.loads(self.users_file.read_text(encoding="utf-8"))
-            return {int(k): v for k, v in raw.items() if isinstance(v, dict)}
-        except Exception:
-            return {}
-
-    def _save_users(self) -> None:
-        if not self.users_file:
-            return
-        try:
-            self.users_file.write_text(
-                json.dumps({str(k): v for k, v in self.users.items()}, ensure_ascii=False),
-                encoding="utf-8",
-            )
-        except Exception:
-            pass
-
-    def _load_states(self) -> dict[int, dict[str, str]]:
-        if not self.state_file or not self.state_file.exists():
-            return {}
-        try:
-            raw = json.loads(self.state_file.read_text(encoding="utf-8"))
-            return {int(k): v for k, v in raw.items() if isinstance(v, dict)}
-        except Exception:
-            return {}
-
-    def _save_states(self) -> None:
-        if not self.state_file:
-            return
-        try:
-            self.state_file.write_text(
-                json.dumps({str(k): v for k, v in self.states.items()}, ensure_ascii=False),
-                encoding="utf-8",
-            )
-        except Exception:
-            pass
+        self.storage = storage or Storage()
+        self.assistant = assistant or GeminiAssistant(self.storage)
+        self.webapp_url = webapp_url if webapp_url is not None else resolve_webapp_url()
 
     def handle_update(self, update: dict[str, Any]) -> None:
-        self.states = self._load_states() or self.states
-        self.users = self._load_users() or self.users
         if "callback_query" in update:
             self.handle_callback(update["callback_query"])
         elif "message" in update:
             self.handle_message(update["message"])
-        self._save_states()
-        self._save_users()
 
     def handle_callback(self, callback: dict[str, Any]) -> None:
         callback_id = callback["id"]
@@ -350,7 +322,7 @@ class PizzaBot:
             return
 
         if data == "cancel":
-            self.states.pop(chat_id, None)
+            self.storage.set_state(chat_id, None)
             self.api.answer_callback_query(callback_id, "Заказ отменён")
             self.api.clear_inline_keyboard(chat_id, message_id)
             self.api.send_message(
@@ -360,12 +332,12 @@ class PizzaBot:
             )
             return
 
-        state = self.states.get(chat_id)
+        state = self.storage.get_state(chat_id)
         if not state or state.get("step") != "waiting_for_size":
             recovered_pizza = extract_pizza_from_size_prompt(message.get("text"))
             if recovered_pizza and data.startswith("size:"):
                 state = {"step": "waiting_for_size", "pizza": recovered_pizza}
-                self.states[chat_id] = state
+                self.storage.set_state(chat_id, state)
             else:
                 self.api.answer_callback_query(callback_id, "Сначала напишите «пица»")
                 return
@@ -380,7 +352,9 @@ class PizzaBot:
                 return
 
             state["size"] = size_label
+            state["size_key"] = size_key
             state["step"] = "waiting_for_location"
+            self.storage.set_state(chat_id, state)
             self.api.answer_callback_query(callback_id, f"Выбран размер: {size_label}")
             self.api.clear_inline_keyboard(chat_id, message_id)
             self.api.send_message(
@@ -395,12 +369,14 @@ class PizzaBot:
         chat_id = message["chat"]["id"]
         text = message.get("text")
         location = message.get("location")
+        from_user = message.get("from") or {}
+        username = from_user.get("username", "")
 
         if text and text.startswith("/start"):
-            self.states.pop(chat_id, None)
-            user_record = self.users.get(chat_id)
+            self.storage.set_state(chat_id, None)
+            user_record = self.storage.get_user(chat_id)
             if not user_record or not user_record.get("name"):
-                self.states[chat_id] = {"step": "waiting_for_name"}
+                self.storage.set_state(chat_id, {"step": "waiting_for_name"})
                 self.api.send_message(
                     chat_id,
                     f"{WELCOME_TEXT}\n\nIltimos, ismingizni kiriting:",
@@ -411,12 +387,17 @@ class PizzaBot:
             self.api.send_message(
                 chat_id,
                 f"Assalomu alaykum, <b>{html.escape(user_record['name'])}</b>! {BOT_NAME}ga xush kelibsiz! 🍕",
-                reply_markup=start_inline_keyboard(),
+                reply_markup=start_inline_keyboard(self.webapp_url),
             )
             return
 
+        if text and text.startswith("/clear"):
+            self.storage.clear_chat_history(chat_id)
+            self.api.send_message(chat_id, "AI suhbat tarixi tozalandi 🧹")
+            return
+
         if text and (text.startswith("/cancel") or text == "❌ Отменить заказ"):
-            self.states.pop(chat_id, None)
+            self.storage.set_state(chat_id, None)
             self.api.send_message(
                 chat_id,
                 "Заказ отменён. Напиши <b>пица</b>, если захочешь заказать снова.",
@@ -424,16 +405,16 @@ class PizzaBot:
             )
             return
 
-        state = self.states.get(chat_id)
+        state = self.storage.get_state(chat_id)
 
         if state is None:
             reply_msg = message.get("reply_to_message") or {}
             reply_text = reply_msg.get("text") or reply_msg.get("caption") or ""
             if text and reply_text.startswith("Какую пиццу вы хотите?"):
                 state = {"step": "waiting_for_pizza"}
-                self.states[chat_id] = state
+                self.storage.set_state(chat_id, state)
             elif is_pizza_trigger(text):
-                self.states[chat_id] = {"step": "waiting_for_pizza"}
+                self.storage.set_state(chat_id, {"step": "waiting_for_pizza"})
                 prompt_text = (
                     "Какую пиццу вы хотите? 🍕\n"
                     "Например: Маргарита, Пепперони, Четыре сыра."
@@ -466,6 +447,12 @@ class PizzaBot:
                     reply_markup=remove_keyboard(),
                 )
                 return
+            elif text and not text.startswith("/"):
+                user_record = self.storage.get_user(chat_id)
+                user_name = user_record.get("name", "") if user_record else ""
+                ai_reply = self.assistant.ask(chat_id, text, user_name=user_name)
+                self.api.send_message(chat_id, html.escape(ai_reply))
+                return
             else:
                 return
 
@@ -476,12 +463,12 @@ class PizzaBot:
                 self.api.send_message(chat_id, "Iltimos, ismingizni matn ko‘rinishida kiriting.")
                 return
             name = text.strip()
-            self.users[chat_id] = {"name": name}
-            self.states.pop(chat_id, None)
+            self.storage.save_user(chat_id, name=name, username=username)
+            self.storage.set_state(chat_id, None)
             self.api.send_message(
                 chat_id,
                 f"Rahmat, <b>{html.escape(name)}</b>! {WELCOME_TEXT}",
-                reply_markup=start_inline_keyboard(),
+                reply_markup=start_inline_keyboard(self.webapp_url),
             )
             return
 
@@ -496,6 +483,7 @@ class PizzaBot:
             pizza_name = text.strip()
             state["pizza"] = pizza_name
             state["step"] = "waiting_for_size"
+            self.storage.set_state(chat_id, state)
             self.api.send_message(
                 chat_id,
                 f"Отлично, <b>{html.escape(pizza_name)}</b>! Какой размер?",
@@ -526,11 +514,26 @@ class PizzaBot:
             longitude = float(location["longitude"])
             pizza = state.get("pizza", "Не указана")
             size = state.get("size", "Не указан")
-            self.states.pop(chat_id, None)
+            size_key = state.get("size_key", size)
+            self.storage.set_state(chat_id, None)
+
+            user_record = self.storage.get_user(chat_id)
+            customer_name = (user_record or {}).get("name") or from_user.get("first_name", "")
+            total_price = calculate_price(pizza, size_key, quantity=1)
+            order_id = self.storage.create_order(
+                chat_id=chat_id,
+                customer_name=customer_name,
+                pizza=pizza,
+                size=size,
+                quantity=1,
+                latitude=latitude,
+                longitude=longitude,
+                total_price=total_price,
+            )
 
             maps_url = f"https://maps.google.com/?q={latitude},{longitude}"
             summary = (
-                "✅ <b>Заказ принят!</b>\n\n"
+                f"✅ <b>Заказ #{order_id} принят!</b>\n\n"
                 f"🍕 Пицца: <b>{html.escape(pizza)}</b>\n"
                 f"📏 Размер: <b>{html.escape(size)}</b>\n"
                 f"📍 Локация: <code>{latitude:.6f}, {longitude:.6f}</code>\n"
@@ -544,7 +547,7 @@ class PizzaBot:
             )
 
             if self.admin_chat_id:
-                self.notify_admin(message.get("from"), pizza, size, latitude, longitude)
+                self.notify_admin(from_user, pizza, size, latitude, longitude, order_id)
 
     def notify_admin(
         self,
@@ -553,6 +556,7 @@ class PizzaBot:
         size: str,
         latitude: float,
         longitude: float,
+        order_id: int | None = None,
     ) -> None:
         try:
             admin_id = int(self.admin_chat_id)
@@ -565,9 +569,10 @@ class PizzaBot:
             else:
                 customer = "Неизвестный клиент"
 
+            prefix = f"🆕 <b>Новый заказ #{order_id}" if order_id else "🆕 <b>Новый заказ"
             self.api.send_message(
                 admin_id,
-                f"🆕 <b>Новый заказ от {html.escape(customer)}</b>\n\n"
+                f"{prefix} от {html.escape(customer)}</b>\n\n"
                 f"🍕 Пицца: <b>{html.escape(pizza)}</b>\n"
                 f"📏 Размер: <b>{html.escape(size)}</b>\n"
                 f"📍 Координаты: <code>{latitude:.6f}, {longitude:.6f}</code>",
@@ -614,7 +619,14 @@ def main() -> None:
         )
 
     api = TelegramAPI(token)
-    bot = PizzaBot(api, admin_chat_id=os.getenv("ADMIN_CHAT_ID", ""))
+    storage = Storage()
+    assistant = GeminiAssistant(storage)
+    bot = PizzaBot(
+        api,
+        admin_chat_id=os.getenv("ADMIN_CHAT_ID", ""),
+        storage=storage,
+        assistant=assistant,
+    )
     bot.run()
 
 

@@ -3,6 +3,10 @@
     {
       "source": "/",
       "destination": "/api/webhook"
+    },
+    {
+      "source": "/app",
+      "destination": "/app.html"
     }
   ]
 }
