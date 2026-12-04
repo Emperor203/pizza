@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Pizza Bot — Forno &amp; Menyu</title>
+  <title>Pizza Bot — Forno Napoletano</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -12,10 +12,10 @@
     :root {
       /* 60% Primary (Warm Espresso) */
       --bg: #141210;
-      --bg-elevated: #1b1815;
+      --bg-elevated: #1c1916;
       /* 30% Secondary (Warm Umber & Hairlines) */
-      --surface: #201c18;
-      --border: #2f2924;
+      --surface: #221e1a;
+      --border: #312b25;
       --text: #f5efe6;
       --muted: #a69b8d;
       /* 10% Accent (Wood-fired Terracotta & Basil) */
@@ -45,7 +45,7 @@
       background: var(--bg);
       color: var(--text);
       min-height: 100vh;
-      padding: 16px 16px 40px;
+      padding: 14px 14px 36px;
       -webkit-font-smoothing: antialiased;
     }
     .container { max-width: 540px; margin: 0 auto; }
@@ -55,16 +55,16 @@
       align-items: flex-end;
       justify-content: space-between;
       gap: 12px;
-      padding-bottom: 14px;
-      margin-bottom: 16px;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
       border-bottom: 1px solid var(--border);
     }
     .brand-eyebrow {
-      font-size: 11px;
-      letter-spacing: 0.12em;
+      font-size: 10px;
+      letter-spacing: 0.14em;
       text-transform: uppercase;
       color: var(--muted);
-      font-weight: 600;
+      font-weight: 700;
       margin-bottom: 3px;
     }
     header h1 {
@@ -80,7 +80,7 @@
       color: var(--muted);
       background: var(--surface);
       border: 1px solid var(--border);
-      padding: 6px 10px;
+      padding: 6px 11px;
       border-radius: 999px;
       white-space: nowrap;
     }
@@ -89,9 +89,9 @@
       display: grid;
       grid-template-columns: repeat(2, 1fr);
       gap: 6px;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
       background: var(--surface);
-      padding: 5px;
+      padding: 4px;
       border-radius: 12px;
       border: 1px solid var(--border);
     }
@@ -114,84 +114,141 @@
     .panel { display: none; }
     .panel.active { display: block; }
 
-    .menu-grid { display: grid; gap: 16px; }
-    .pizza-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
+    /* Featured Hero Card */
+    .hero-card {
+      position: relative;
       border-radius: 16px;
       overflow: hidden;
-    }
-    .pizza-media {
-      position: relative;
-      width: 100%;
+      border: 1px solid var(--border);
+      margin-bottom: 16px;
       aspect-ratio: 16 / 10;
-      background: var(--bg-elevated);
-      overflow: hidden;
+      background: var(--surface);
+      cursor: pointer;
     }
-    .pizza-media img {
+    .hero-card img {
       width: 100%;
       height: 100%;
       object-fit: cover;
       display: block;
     }
-    .pizza-media::after {
-      content: "";
+    .hero-overlay {
       position: absolute;
       inset: 0;
-      background: linear-gradient(to top, rgba(20, 18, 16, 0.45) 0%, transparent 45%);
-      pointer-events: none;
-    }
-    .pizza-body { padding: 14px 15px 15px; }
-    .pizza-head {
+      background: linear-gradient(to top, rgba(16, 13, 11, 0.92) 0%, rgba(16, 13, 11, 0.35) 55%, transparent 100%);
       display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 10px;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 16px;
+      color: #fffdf9;
+    }
+    .hero-badge {
+      align-self: flex-start;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      background: var(--accent);
+      color: var(--accent-text);
+      padding: 4px 8px;
+      border-radius: 6px;
       margin-bottom: 6px;
     }
-    .pizza-title {
+    .hero-title {
       font-family: "Fraunces", Georgia, serif;
-      font-size: 19px;
-      font-weight: 600;
-      letter-spacing: -0.01em;
-    }
-    .price-tag {
-      font-size: 14px;
+      font-size: 22px;
       font-weight: 700;
-      font-variant-numeric: tabular-nums;
-      color: var(--text);
-      white-space: nowrap;
+      line-height: 1.15;
+      margin-bottom: 4px;
     }
-    .pizza-desc {
-      font-size: 13px;
-      color: var(--muted);
-      line-height: 1.48;
-      margin-bottom: 14px;
-    }
-    .pizza-footer {
+    .hero-sub {
+      font-size: 12px;
+      color: rgba(255, 253, 249, 0.8);
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 10px;
-      padding-top: 12px;
-      border-top: 1px solid var(--border);
     }
-    .size-hints {
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    /* Editorial Compact Menu List */
+    .menu-list { display: grid; gap: 10px; }
+    .pizza-row {
+      display: grid;
+      grid-template-columns: 92px 1fr;
+      gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px;
+      align-items: center;
+    }
+    .pizza-thumb {
+      width: 92px;
+      height: 92px;
+      border-radius: 10px;
+      object-fit: cover;
+      display: block;
+      background: var(--bg-elevated);
+    }
+    .pizza-info { min-width: 0; }
+    .pizza-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .pizza-title {
+      font-family: "Fraunces", Georgia, serif;
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    .pizza-desc {
       font-size: 12px;
       color: var(--muted);
+      line-height: 1.4;
+      margin-bottom: 10px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .pizza-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .price-tag {
+      font-size: 13px;
+      font-weight: 700;
       font-variant-numeric: tabular-nums;
+      color: var(--text);
     }
 
     .btn {
       border: none;
       background: var(--accent);
       color: var(--accent-text);
-      padding: 10px 16px;
-      border-radius: 10px;
+      padding: 8px 14px;
+      border-radius: 9px;
       font-family: inherit;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 600;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
       transition: background 150ms ease, opacity 150ms ease;
     }
     .btn:hover { background: var(--accent-hover); }
@@ -203,41 +260,81 @@
     }
     .btn-secondary:hover { background: var(--surface); }
 
-    .order-preview {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 10px;
-      background: var(--bg-elevated);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-    }
-    .order-preview img {
-      width: 64px;
-      height: 64px;
-      border-radius: 10px;
-      object-fit: cover;
-      flex-shrink: 0;
-    }
-    .order-preview-title {
-      font-family: "Fraunces", Georgia, serif;
-      font-size: 17px;
-      font-weight: 600;
-      margin-bottom: 2px;
-    }
-    .order-preview-sub {
-      font-size: 12px;
-      color: var(--muted);
-    }
-
+    /* Order Form */
     .form-card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 16px;
       padding: 16px;
       display: grid;
-      gap: 14px;
+      gap: 15px;
     }
+    .pizza-strip {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      scrollbar-width: none;
+    }
+    .pizza-strip::-webkit-scrollbar { display: none; }
+    .strip-item {
+      flex: 0 0 92px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 6px;
+      cursor: pointer;
+      text-align: left;
+      color: var(--text);
+      font-family: inherit;
+      transition: border-color 150ms ease;
+    }
+    .strip-item.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+    .strip-item img {
+      width: 100%;
+      height: 58px;
+      object-fit: cover;
+      border-radius: 7px;
+      display: block;
+      margin-bottom: 5px;
+    }
+    .strip-item span {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .size-pills {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .size-pill {
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text);
+      padding: 9px 6px;
+      border-radius: 10px;
+      font-family: inherit;
+      cursor: pointer;
+      text-align: center;
+      transition: border-color 150ms ease, background 150ms ease;
+    }
+    .size-pill strong { display: block; font-size: 12px; font-weight: 700; }
+    .size-pill small { display: block; font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 2px; }
+    .size-pill.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-text);
+    }
+    .size-pill.active small { color: rgba(255, 253, 249, 0.85); }
+
     label {
       font-size: 12px;
       font-weight: 600;
@@ -246,7 +343,7 @@
       display: block;
       margin-bottom: 6px;
     }
-    input, select, textarea {
+    input, textarea {
       width: 100%;
       padding: 11px 12px;
       border-radius: 10px;
@@ -257,20 +354,20 @@
       font-size: 14px;
       outline: none;
     }
-    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+    input:focus, textarea:focus { border-color: var(--accent); }
     .qty-row { display: flex; align-items: center; gap: 14px; }
     .qty-btn {
-      width: 38px; height: 38px;
-      border-radius: 10px;
+      width: 36px; height: 36px;
+      border-radius: 9px;
       border: 1px solid var(--border);
       background: var(--bg-elevated);
       color: var(--text);
       font-size: 18px;
       cursor: pointer;
     }
-    #qtyVal { font-variant-numeric: tabular-nums; min-width: 20px; text-align: center; }
+    #qtyVal { font-variant-numeric: tabular-nums; min-width: 20px; text-align: center; font-size: 15px; }
     .loc-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
-    .loc-status { font-size: 12px; color: var(--basil); font-weight: 600; }
+    .loc-status { font-size: 12px; color: var(--basil); font-weight: 600; font-variant-numeric: tabular-nums; }
 
     .total-box {
       display: flex;
@@ -305,25 +402,20 @@
     </div>
 
     <section id="tab-menu" class="panel active">
-      <div id="menuList" class="menu-grid"></div>
+      <div id="heroSlot"></div>
+      <div class="section-label">Barcha pitsalar</div>
+      <div id="menuList" class="menu-list"></div>
     </section>
 
     <section id="tab-order" class="panel">
       <form id="orderForm" class="form-card">
-        <div id="orderPreview" class="order-preview" style="display:none;">
-          <img id="orderPreviewImg" src="" alt="" />
-          <div>
-            <div id="orderPreviewTitle" class="order-preview-title"></div>
-            <div id="orderPreviewSub" class="order-preview-sub"></div>
-          </div>
+        <div>
+          <label>Pitsani tanlang</label>
+          <div id="pizzaStrip" class="pizza-strip"></div>
         </div>
         <div>
-          <label for="orderPizza">Pitsa</label>
-          <select id="orderPizza"></select>
-        </div>
-        <div>
-          <label for="orderSize">O'lcham</label>
-          <select id="orderSize"></select>
+          <label>O'lcham</label>
+          <div id="sizePills" class="size-pills"></div>
         </div>
         <div>
           <label>Soni</label>
@@ -341,7 +433,10 @@
           <label for="orderAddress">Manzil va telefon (GPS aniqlansa ixtiyoriy)</label>
           <textarea id="orderAddress" rows="2" placeholder="Masalan: Chilonzor 5, 12-uy, +99890..."></textarea>
           <div class="loc-row">
-            <button type="button" class="btn btn-secondary" id="detectLocBtn">📍 Joylashuvni aniqlash</button>
+            <button type="button" class="btn btn-secondary" id="detectLocBtn">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+              Joylashuvni aniqlash
+            </button>
             <span id="locStatus" class="loc-status"></span>
           </div>
         </div>
@@ -382,11 +477,14 @@
     }
 
     let menuData = [];
-    let sizesData = {};
+    let selectedPizza = '';
+    let selectedSize = 'medium';
     let quantity = 1;
     let userLat = null;
     let userLon = null;
     let locRequested = false;
+
+    const SIZE_SHORT = { small: '25 sm', medium: '30 sm', large: '35 sm' };
 
     function detectLocation(manual = false) {
       const status = document.getElementById('locStatus');
@@ -399,10 +497,10 @@
         (pos) => {
           userLat = Number(pos.coords.latitude.toFixed(6));
           userLon = Number(pos.coords.longitude.toFixed(6));
-          status.textContent = `📍 ${userLat}, ${userLon}`;
+          status.textContent = `${userLat}, ${userLon}`;
         },
         () => {
-          status.textContent = manual ? 'Joylashuvga ruxsat berilmadi' : '';
+          status.textContent = manual ? 'Ruxsat berilmadi' : '';
         },
         { enableHighAccuracy: true, timeout: 10000 }
       );
@@ -427,93 +525,116 @@
       return Number(num || 0).toLocaleString('ru-RU') + " so'm";
     }
 
-    function updateOrderSummary() {
-      const pizzaName = document.getElementById('orderPizza').value;
-      const sizeKey = document.getElementById('orderSize').value;
-      const item = menuData.find(p => p.name === pizzaName);
-      const unit = item ? (item.prices[sizeKey] || 0) : 0;
-      document.getElementById('orderTotal').textContent = formatPrice(unit * quantity);
+    function selectPizza(name, goOrder = false) {
+      selectedPizza = name;
+      document.querySelectorAll('.strip-item').forEach(el => {
+        el.classList.toggle('active', el.dataset.name === name);
+      });
+      renderSizePills();
+      updateTotal();
+      if (goOrder) switchTab('order');
+    }
 
-      const preview = document.getElementById('orderPreview');
-      if (item) {
-        preview.style.display = 'flex';
-        document.getElementById('orderPreviewImg').src = item.image || '/images/margherita.jpg';
-        document.getElementById('orderPreviewImg').alt = item.name;
-        document.getElementById('orderPreviewTitle').textContent = item.name;
-        document.getElementById('orderPreviewSub').textContent = item.description;
-      } else {
-        preview.style.display = 'none';
-      }
+    function renderSizePills() {
+      const container = document.getElementById('sizePills');
+      const item = menuData.find(p => p.name === selectedPizza) || menuData[0];
+      container.innerHTML = '';
+      ['small', 'medium', 'large'].forEach(key => {
+        const price = item ? item.prices[key] : 0;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `size-pill${selectedSize === key ? ' active' : ''}`;
+        btn.innerHTML = `<strong>${SIZE_SHORT[key]}</strong><small>${Number(price).toLocaleString('ru-RU')}</small>`;
+        btn.addEventListener('click', () => {
+          selectedSize = key;
+          renderSizePills();
+          updateTotal();
+        });
+        container.appendChild(btn);
+      });
+    }
+
+    function updateTotal() {
+      const item = menuData.find(p => p.name === selectedPizza);
+      const unit = item ? (item.prices[selectedSize] || 0) : 0;
+      document.getElementById('orderTotal').textContent = formatPrice(unit * quantity);
     }
 
     async function loadMenu() {
       const res = await fetch('/api/menu');
       const data = await res.json();
       menuData = data.menu || [];
-      sizesData = data.sizes || {};
+      if (menuData.length > 0 && !selectedPizza) {
+        selectedPizza = menuData[0].name;
+      }
 
+      const heroSlot = document.getElementById('heroSlot');
       const menuList = document.getElementById('menuList');
-      const pizzaSelect = document.getElementById('orderPizza');
-      const sizeSelect = document.getElementById('orderSize');
-
+      const strip = document.getElementById('pizzaStrip');
+      heroSlot.innerHTML = '';
       menuList.innerHTML = '';
-      pizzaSelect.innerHTML = '';
-      sizeSelect.innerHTML = '';
+      strip.innerHTML = '';
 
-      Object.entries(sizesData).forEach(([k, label]) => {
-        const opt = document.createElement('option');
-        opt.value = k;
-        opt.textContent = label;
-        sizeSelect.appendChild(opt);
-      });
-      sizeSelect.value = 'medium';
-
-      menuData.forEach(item => {
-        const opt = document.createElement('option');
-        opt.value = item.name;
-        opt.textContent = item.name;
-        pizzaSelect.appendChild(opt);
-
-        const card = document.createElement('article');
-        card.className = 'pizza-card';
-        card.innerHTML = `
-          <div class="pizza-media">
-            <img src="${item.image || '/images/margherita.jpg'}" alt="${item.name}" loading="lazy" />
-          </div>
-          <div class="pizza-body">
-            <div class="pizza-head">
-              <h2 class="pizza-title">${item.name}</h2>
-              <div class="price-tag">${formatPrice(item.prices.small)} dan</div>
-            </div>
-            <p class="pizza-desc">${item.description}</p>
-            <div class="pizza-footer">
-              <span class="size-hints">25 / 30 / 35 sm</span>
-              <button class="btn select-pizza-btn" type="button">Buyurtma berish</button>
+      const featured = menuData.find(p => p.id === 'pepperoni') || menuData[0];
+      if (featured) {
+        const hero = document.createElement('div');
+        hero.className = 'hero-card';
+        hero.innerHTML = `
+          <img src="${featured.image || '/images/margherita.jpg'}" alt="${featured.name}" />
+          <div class="hero-overlay">
+            <span class="hero-badge">Oshpaz tavsiyasi</span>
+            <div class="hero-title">${featured.name}</div>
+            <div class="hero-sub">
+              <span>${featured.description}</span>
+              <strong style="white-space:nowrap;">${formatPrice(featured.prices.small)} dan</strong>
             </div>
           </div>
         `;
-        card.querySelector('.select-pizza-btn').addEventListener('click', () => {
-          pizzaSelect.value = item.name;
-          updateOrderSummary();
-          switchTab('order');
-        });
-        menuList.appendChild(card);
+        hero.addEventListener('click', () => selectPizza(featured.name, true));
+        heroSlot.appendChild(hero);
+      }
+
+      menuData.forEach(item => {
+        const row = document.createElement('article');
+        row.className = 'pizza-row';
+        row.innerHTML = `
+          <img class="pizza-thumb" src="${item.image || '/images/margherita.jpg'}" alt="${item.name}" loading="lazy" />
+          <div class="pizza-info">
+            <div class="pizza-head">
+              <h2 class="pizza-title">${item.name}</h2>
+            </div>
+            <p class="pizza-desc">${item.description}</p>
+            <div class="pizza-actions">
+              <span class="price-tag">${formatPrice(item.prices.small)} dan</span>
+              <button class="btn select-pizza-btn" type="button">Tanlash</button>
+            </div>
+          </div>
+        `;
+        row.querySelector('.select-pizza-btn').addEventListener('click', () => selectPizza(item.name, true));
+        menuList.appendChild(row);
+
+        const stripBtn = document.createElement('button');
+        stripBtn.type = 'button';
+        stripBtn.className = `strip-item${item.name === selectedPizza ? ' active' : ''}`;
+        stripBtn.dataset.name = item.name;
+        stripBtn.innerHTML = `<img src="${item.image || '/images/margherita.jpg'}" alt="${item.name}" /><span>${item.name}</span>`;
+        stripBtn.addEventListener('click', () => selectPizza(item.name, false));
+        strip.appendChild(stripBtn);
       });
 
-      updateOrderSummary();
+      renderSizePills();
+      updateTotal();
     }
 
-    document.getElementById('orderPizza').addEventListener('change', updateOrderSummary);
-    document.getElementById('orderSize').addEventListener('change', updateOrderSummary);
     document.getElementById('qtyMinus').addEventListener('click', () => {
       if (quantity > 1) quantity--;
       document.getElementById('qtyVal').textContent = quantity;
-      updateOrderSummary();
+      updateTotal();
     });
     document.getElementById('qtyPlus').addEventListener('click', () => {
       quantity++;
       document.getElementById('qtyVal').textContent = quantity;
-      updateOrderSummary();
+      updateTotal();
     });
 
     document.getElementById('orderForm').addEventListener('submit', async (e) => {
@@ -525,7 +646,7 @@
 
       const addr = document.getElementById('orderAddress').value.trim();
       if (!addr && (userLat === null || userLon === null)) {
-        statusEl.textContent = 'Manzil kiriting yoki 📍 Joylashuvni aniqlash tugmasini bosing.';
+        statusEl.textContent = 'Manzil kiriting yoki Joylashuvni aniqlash tugmasini bosing.';
         statusEl.className = 'status-msg err';
         btn.disabled = false;
         return;
@@ -537,8 +658,8 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             chat_id: chatId,
-            pizza: document.getElementById('orderPizza').value,
-            size: document.getElementById('orderSize').value,
+            pizza: selectedPizza,
+            size: selectedSize,
             quantity,
             customer_name: document.getElementById('orderName').value.trim(),
             address: addr,
