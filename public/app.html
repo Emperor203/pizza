@@ -711,10 +711,26 @@
       document.getElementById('modalImg').alt = item.name;
       document.getElementById('modalTitle').textContent = item.name;
       document.getElementById('modalDesc').textContent = item.description;
+      document.getElementById('modalSizePills').parentElement.style.display = '';
+      document.getElementById('modalDrink').parentElement.parentElement.style.display = '';
       document.getElementById('modalDrink').value = selectedDrink;
       document.getElementById('modalSauce').value = selectedSauce;
       renderModalSizePills();
       updateModalButton();
+      document.getElementById('pizzaModal').classList.add('open');
+    }
+
+    let modalDrinkItem = null;
+    function openDrinkModal(drink) {
+      modalPizza = null;
+      modalDrinkItem = drink;
+      document.getElementById('modalImg').src = drink.image || '/images/drinks/cola.jpg';
+      document.getElementById('modalImg').alt = drink.name;
+      document.getElementById('modalTitle').textContent = drink.name;
+      document.getElementById('modalDesc').textContent = drink.description;
+      document.getElementById('modalSizePills').parentElement.style.display = 'none';
+      document.getElementById('modalDrink').parentElement.parentElement.style.display = 'none';
+      document.getElementById('modalOrderBtn').textContent = `Buyurtmaga qo'shish · ${formatPrice(drink.price)}`;
       document.getElementById('pizzaModal').classList.add('open');
     }
 
@@ -770,7 +786,14 @@
     });
     document.getElementById('modalOrderBtn').addEventListener('click', () => {
       if (modalPizza) {
+        modalDrinkItem = null;
         selectPizza(modalPizza.name, true);
+      } else if (modalDrinkItem) {
+        selectedDrink = modalDrinkItem.name;
+        document.getElementById('orderDrink').value = selectedDrink;
+        updateTotal();
+        switchTab('order');
+        modalDrinkItem = null;
       }
       closePizzaModal();
     });
@@ -865,6 +888,7 @@
 
         const dRow = document.createElement('div');
         dRow.className = 'drink-row';
+        dRow.style.cursor = 'pointer';
         dRow.innerHTML = `
           <div style="display:flex;align-items:center;gap:10px;min-width:0;">
             <img src="${drink.image || '/images/drinks/cola.jpg'}" alt="${drink.name}" style="width:68px;height:68px;border-radius:10px;object-fit:cover;flex-shrink:0;background:var(--bg-elevated);" />
@@ -878,7 +902,9 @@
             <button type="button" class="btn btn-secondary">Qo'shish</button>
           </div>
         `;
-        dRow.querySelector('button').addEventListener('click', () => {
+        dRow.addEventListener('click', () => openDrinkModal(drink));
+        dRow.querySelector('button').addEventListener('click', (e) => {
+          e.stopPropagation();
           selectedDrink = drink.name;
           drinkSelect.value = drink.name;
           updateTotal();
