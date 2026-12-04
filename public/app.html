@@ -498,9 +498,9 @@
       <div class="section-label">Barcha pitsalar</div>
       <div id="menuList" class="menu-list"></div>
       <div class="section-label" style="margin-top:20px;">Ichimliklar</div>
-      <div id="drinksList" class="drinks-list"></div>
+      <div id="drinksList" class="menu-list"></div>
       <div class="section-label" style="margin-top:20px;">Souslar</div>
-      <div id="saucesList" class="drinks-list"></div>
+      <div id="saucesList" class="menu-list"></div>
     </section>
 
     <section id="tab-order" class="panel">
@@ -721,8 +721,10 @@
     }
 
     let modalDrinkItem = null;
+    let modalSauceItem = null;
     function openDrinkModal(drink) {
       modalPizza = null;
+      modalSauceItem = null;
       modalDrinkItem = drink;
       document.getElementById('modalImg').src = drink.image || '/images/drinks/cola.jpg';
       document.getElementById('modalImg').alt = drink.name;
@@ -731,6 +733,20 @@
       document.getElementById('modalSizePills').parentElement.style.display = 'none';
       document.getElementById('modalDrink').parentElement.parentElement.style.display = 'none';
       document.getElementById('modalOrderBtn').textContent = `Buyurtmaga qo'shish · ${formatPrice(drink.price)}`;
+      document.getElementById('pizzaModal').classList.add('open');
+    }
+
+    function openSauceModal(sauce) {
+      modalPizza = null;
+      modalDrinkItem = null;
+      modalSauceItem = sauce;
+      document.getElementById('modalImg').src = sauce.image || '/images/sauces/garlic.jpg';
+      document.getElementById('modalImg').alt = sauce.name;
+      document.getElementById('modalTitle').textContent = sauce.name;
+      document.getElementById('modalDesc').textContent = sauce.description;
+      document.getElementById('modalSizePills').parentElement.style.display = 'none';
+      document.getElementById('modalDrink').parentElement.parentElement.style.display = 'none';
+      document.getElementById('modalOrderBtn').textContent = `Buyurtmaga qo'shish · ${formatPrice(sauce.price)}`;
       document.getElementById('pizzaModal').classList.add('open');
     }
 
@@ -787,6 +803,7 @@
     document.getElementById('modalOrderBtn').addEventListener('click', () => {
       if (modalPizza) {
         modalDrinkItem = null;
+        modalSauceItem = null;
         selectPizza(modalPizza.name, true);
       } else if (modalDrinkItem) {
         selectedDrink = modalDrinkItem.name;
@@ -794,6 +811,12 @@
         updateTotal();
         switchTab('order');
         modalDrinkItem = null;
+      } else if (modalSauceItem) {
+        selectedSauce = modalSauceItem.name;
+        document.getElementById('orderSauce').value = selectedSauce;
+        updateTotal();
+        switchTab('order');
+        modalSauceItem = null;
       }
       closePizzaModal();
     });
@@ -886,20 +909,20 @@
         drinkSelect.appendChild(opt);
         modalDrink.appendChild(opt.cloneNode(true));
 
-        const dRow = document.createElement('div');
-        dRow.className = 'drink-row';
+        const dRow = document.createElement('article');
+        dRow.className = 'pizza-row';
         dRow.style.cursor = 'pointer';
         dRow.innerHTML = `
-          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-            <img src="${drink.image || '/images/drinks/cola.jpg'}" alt="${drink.name}" style="width:68px;height:68px;border-radius:10px;object-fit:cover;flex-shrink:0;background:var(--bg-elevated);" />
-            <div style="min-width:0;">
-              <div class="drink-name">${drink.name}</div>
-              <div class="drink-desc">${drink.description}</div>
+          <img class="pizza-thumb" src="${drink.image || '/images/drinks/cola.jpg'}" alt="${drink.name}" loading="lazy" />
+          <div class="pizza-info">
+            <div class="pizza-head">
+              <h2 class="pizza-title">${drink.name}</h2>
             </div>
-          </div>
-          <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
-            <span class="price-tag">${formatPrice(drink.price)}</span>
-            <button type="button" class="btn btn-secondary">Qo'shish</button>
+            <p class="pizza-desc">${drink.description}</p>
+            <div class="pizza-actions">
+              <span class="price-tag">${formatPrice(drink.price)}</span>
+              <button type="button" class="btn btn-secondary">Qo'shish</button>
+            </div>
           </div>
         `;
         dRow.addEventListener('click', () => openDrinkModal(drink));
@@ -920,19 +943,25 @@
         sauceSelect.appendChild(opt);
         modalSauce.appendChild(opt.cloneNode(true));
 
-        const sRow = document.createElement('div');
-        sRow.className = 'drink-row';
+        const sRow = document.createElement('article');
+        sRow.className = 'pizza-row';
+        sRow.style.cursor = 'pointer';
         sRow.innerHTML = `
-          <div>
-            <div class="drink-name">${sauce.name}</div>
-            <div class="drink-desc">${sauce.description}</div>
-          </div>
-          <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
-            <span class="price-tag">${formatPrice(sauce.price)}</span>
-            <button type="button" class="btn btn-secondary">Qo'shish</button>
+          <img class="pizza-thumb" src="${sauce.image || '/images/sauces/garlic.jpg'}" alt="${sauce.name}" loading="lazy" />
+          <div class="pizza-info">
+            <div class="pizza-head">
+              <h2 class="pizza-title">${sauce.name}</h2>
+            </div>
+            <p class="pizza-desc">${sauce.description}</p>
+            <div class="pizza-actions">
+              <span class="price-tag">${formatPrice(sauce.price)}</span>
+              <button type="button" class="btn btn-secondary">Qo'shish</button>
+            </div>
           </div>
         `;
-        sRow.querySelector('button').addEventListener('click', () => {
+        sRow.addEventListener('click', () => openSauceModal(sauce));
+        sRow.querySelector('button').addEventListener('click', (e) => {
+          e.stopPropagation();
           selectedSauce = sauce.name;
           sauceSelect.value = sauce.name;
           updateTotal();

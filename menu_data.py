@@ -113,24 +113,28 @@ SAUCES_MENU: list[dict[str, Any]] = [
     {
         "id": "garlic",
         "name": "Чесночный соус",
+        "image": "/images/sauces/garlic.jpg",
         "description": "Сливочный соус со свежим чесноком и зеленью.",
         "price": 5000,
     },
     {
         "id": "cheese",
         "name": "Сырный соус",
+        "image": "/images/sauces/cheese.jpg",
         "description": "Нежный тёплый соус на основе чеддера.",
         "price": 5000,
     },
     {
         "id": "bbq",
         "name": "Соус Барбекю",
+        "image": "/images/sauces/bbq.jpg",
         "description": "Дымный сладковато-пряный соус BBQ.",
         "price": 5000,
     },
     {
         "id": "chili",
         "name": "Острый Чили соус",
+        "image": "/images/sauces/chili.jpg",
         "description": "Для любителей яркой остринки.",
         "price": 5000,
     },
