@@ -57,10 +57,63 @@ PIZZA_MENU: list[dict[str, Any]] = [
     },
 ]
 
+DRINKS_MENU: list[dict[str, Any]] = [
+    {
+        "id": "cola_05",
+        "name": "Coca-Cola 0.5L",
+        "description": "Охлаждённый классический напиток.",
+        "price": 12000,
+    },
+    {
+        "id": "cola_15",
+        "name": "Coca-Cola 1.5L",
+        "description": "Большая бутылка для компании.",
+        "price": 20000,
+    },
+    {
+        "id": "fanta_05",
+        "name": "Fanta Orange 0.5L",
+        "description": "Апельсиновый газированный напиток.",
+        "price": 12000,
+    },
+    {
+        "id": "sprite_05",
+        "name": "Sprite 0.5L",
+        "description": "Освежающий вкус лайма и лимона.",
+        "price": 12000,
+    },
+    {
+        "id": "ice_tea",
+        "name": "Fuse Tea Персик 0.5L",
+        "description": "Холодный чай со вкусом персика.",
+        "price": 13000,
+    },
+    {
+        "id": "lemonade",
+        "name": "Домашний лимонад 0.4L",
+        "description": "Свежий лимон, мята и тростниковый сахар.",
+        "price": 18000,
+    },
+    {
+        "id": "water",
+        "name": "Вода без газа 0.5L",
+        "description": "Чистая артезианская вода.",
+        "price": 6000,
+    },
+]
+
 
 def find_pizza(query: str) -> dict[str, Any] | None:
     q = query.strip().lower()
     for item in PIZZA_MENU:
+        if item["id"] == q or item["name"].lower() == q:
+            return item
+    return None
+
+
+def find_drink(query: str) -> dict[str, Any] | None:
+    q = query.strip().lower()
+    for item in DRINKS_MENU:
         if item["id"] == q or item["name"].lower() == q:
             return item
     return None
@@ -80,12 +133,22 @@ def calculate_price(pizza_name: str, size_key_or_label: str, quantity: int = 1) 
     return unit_price * max(1, quantity)
 
 
+def calculate_drink_price(drink_name: str, quantity: int = 1) -> int:
+    item = find_drink(drink_name)
+    if not item:
+        return 0
+    return int(item["price"]) * max(0, quantity)
+
+
 def format_menu_for_prompt() -> str:
-    lines = []
+    lines = ["Пиццы:"]
     for item in PIZZA_MENU:
         p = item["prices"]
         lines.append(
             f"- {item['name']} ({item['description']}) — "
             f"25 см: {p['small']:,} сум, 30 см: {p['medium']:,} сум, 35 см: {p['large']:,} сум"
         )
+    lines.append("\nНапитки:")
+    for drink in DRINKS_MENU:
+        lines.append(f"- {drink['name']} ({drink['description']}) — {drink['price']:,} сум")
     return "\n".join(lines)

@@ -343,7 +343,7 @@
       display: block;
       margin-bottom: 6px;
     }
-    input, textarea {
+    input, select, textarea {
       width: 100%;
       padding: 11px 12px;
       border-radius: 10px;
@@ -354,7 +354,20 @@
       font-size: 14px;
       outline: none;
     }
-    input:focus, textarea:focus { border-color: var(--accent); }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+    .drinks-list { display: grid; gap: 8px; margin-top: 6px; }
+    .drink-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 13px;
+    }
+    .drink-name { font-size: 14px; font-weight: 600; margin-bottom: 2px; }
+    .drink-desc { font-size: 12px; color: var(--muted); }
     .qty-row { display: flex; align-items: center; gap: 14px; }
     .qty-btn {
       width: 36px; height: 36px;
@@ -405,6 +418,8 @@
       <div id="heroSlot"></div>
       <div class="section-label">Barcha pitsalar</div>
       <div id="menuList" class="menu-list"></div>
+      <div class="section-label" style="margin-top:20px;">Ichimliklar</div>
+      <div id="drinksList" class="drinks-list"></div>
     </section>
 
     <section id="tab-order" class="panel">
@@ -424,6 +439,10 @@
             <strong id="qtyVal">1</strong>
             <button type="button" class="qty-btn" id="qtyPlus">+</button>
           </div>
+        </div>
+        <div>
+          <label for="orderDrink">Ichimlik (ixtiyoriy)</label>
+          <select id="orderDrink"></select>
         </div>
         <div>
           <label for="orderName">Ismingiz</label>
@@ -477,8 +496,10 @@
     }
 
     let menuData = [];
+    let drinksData = [];
     let selectedPizza = '';
     let selectedSize = 'medium';
+    let selectedDrink = '';
     let quantity = 1;
     let userLat = null;
     let userLon = null;
@@ -557,23 +578,30 @@
     function updateTotal() {
       const item = menuData.find(p => p.name === selectedPizza);
       const unit = item ? (item.prices[selectedSize] || 0) : 0;
-      document.getElementById('orderTotal').textContent = formatPrice(unit * quantity);
+      const drinkItem = drinksData.find(d => d.name === selectedDrink);
+      const drinkPrice = drinkItem ? (drinkItem.price || 0) : 0;
+      document.getElementById('orderTotal').textContent = formatPrice(unit * quantity + drinkPrice);
     }
 
     async function loadMenu() {
       const res = await fetch('/api/menu');
       const data = await res.json();
       menuData = data.menu || [];
+      drinksData = data.drinks || [];
       if (menuData.length > 0 && !selectedPizza) {
         selectedPizza = menuData[0].name;
       }
 
       const heroSlot = document.getElementById('heroSlot');
       const menuList = document.getElementById('menuList');
+      const drinksList = document.getElementById('drinksList');
       const strip = document.getElementById('pizzaStrip');
+      const drinkSelect = document.getElementById('orderDrink');
       heroSlot.innerHTML = '';
       menuList.innerHTML = '';
+      drinksList.innerHTML = '';
       strip.innerHTML = '';
+      drinkSelect.innerHTML = '<option value="">Ichimliksiz</option>';
 
       const featured = menuData.find(p => p.id === 'pepperoni') || menuData[0];
       if (featured) {
@@ -622,9 +650,41 @@
         strip.appendChild(stripBtn);
       });
 
+      drinksData.forEach(drink => {
+        const opt = document.createElement('option');
+        opt.value = drink.name;
+        opt.textContent = `${drink.name} (${formatPrice(drink.price)})`;
+        drinkSelect.appendChild(opt);
+
+        const dRow = document.createElement('div');
+        dRow.className = 'drink-row';
+        dRow.innerHTML = `
+          <div>
+            <div class="drink-name">${drink.name}</div>
+            <div class="drink-desc">${drink.description}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
+            <span class="price-tag">${formatPrice(drink.price)}</span>
+            <button type="button" class="btn btn-secondary">Qo'shish</button>
+          </div>
+        `;
+        dRow.querySelector('button').addEventListener('click', () => {
+          selectedDrink = drink.name;
+          drinkSelect.value = drink.name;
+          updateTotal();
+          switchTab('order');
+        });
+        drinksList.appendChild(dRow);
+      });
+
       renderSizePills();
       updateTotal();
     }
+
+    document.getElementById('orderDrink').addEventListener('change', (e) => {
+      selectedDrink = e.target.value;
+      updateTotal();
+    });
 
     document.getElementById('qtyMinus').addEventListener('click', () => {
       if (quantity > 1) quantity--;
@@ -661,6 +721,7 @@
             pizza: selectedPizza,
             size: selectedSize,
             quantity,
+            drink: selectedDrink,
             customer_name: document.getElementById('orderName').value.trim(),
             address: addr,
             latitude: userLat,

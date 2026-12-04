@@ -11,7 +11,7 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from bot import TelegramAPI, load_env
-from menu_data import PIZZA_SIZES, calculate_price
+from menu_data import PIZZA_SIZES, calculate_drink_price, calculate_price
 from storage import Storage
 
 load_env(ROOT_DIR / ".env")
@@ -44,12 +44,17 @@ class handler(BaseHTTPRequestHandler):
         pizza = str(data.get("pizza") or "").strip()
         size_key = str(data.get("size") or "medium").strip()
         size_label = PIZZA_SIZES.get(size_key, size_key)
+        drink = str(data.get("drink") or "").strip()
         address = str(data.get("address") or "").strip()
         customer_name = str(data.get("customer_name") or "").strip()
         try:
             quantity = max(1, int(data.get("quantity") or 1))
         except (TypeError, ValueError):
             quantity = 1
+        try:
+            drink_quantity = max(1, int(data.get("drink_quantity") or 1)) if drink else 0
+        except (TypeError, ValueError):
+            drink_quantity = 1 if drink else 0
 
         raw_lat = data.get("latitude")
         raw_lon = data.get("longitude")
@@ -77,11 +82,14 @@ class handler(BaseHTTPRequestHandler):
         if chat_id and customer_name:
             storage.save_user(chat_id, name=customer_name)
 
-        total_price = calculate_price(pizza, size_key, quantity=quantity)
+        total_price = calculate_price(pizza, size_key, quantity=quantity) + (
+            calculate_drink_price(drink, drink_quantity) if drink else 0
+        )
+        order_label = f"{pizza} + {drink} x{drink_quantity}" if drink else pizza
         order_id = storage.create_order(
             chat_id=chat_id,
             customer_name=customer_name,
-            pizza=pizza,
+            pizza=order_label,
             size=size_label,
             quantity=quantity,
             address=address,
@@ -98,11 +106,17 @@ class handler(BaseHTTPRequestHandler):
             if latitude is not None and longitude is not None:
                 maps_url = f"https://maps.google.com/?q={latitude},{longitude}"
                 loc_line = f'\n🗺 <a href="{maps_url}">Xaritada ochish</a>'
+            drink_line = (
+                f"\n🥤 Ichimlik: <b>{html.escape(drink)}</b> x{drink_quantity}"
+                if drink
+                else ""
+            )
 
             summary = (
                 f"✅ <b>Buyurtma #{order_id} qabul qilindi!</b>\n\n"
                 f"🍕 Pitsa: <b>{html.escape(pizza)}</b> x{quantity}\n"
-                f"📏 O'lcham: <b>{html.escape(size_label)}</b>\n"
+                f"📏 O'lcham: <b>{html.escape(size_label)}</b>"
+                f"{drink_line}\n"
                 f"📍 Manzil: <b>{html.escape(address)}</b>"
                 f"{loc_line}\n"
                 f"💰 Jami: <b>{total_price:,} so'm</b>"
@@ -122,7 +136,8 @@ class handler(BaseHTTPRequestHandler):
                         f"🆕 <b>Mini App buyurtma #{order_id}</b>\n"
                         f"👤 Mijoz: <b>{html.escape(customer_name or str(chat_id))}</b>\n\n"
                         f"🍕 Pitsa: <b>{html.escape(pizza)}</b> x{quantity}\n"
-                        f"📏 O'lcham: <b>{html.escape(size_label)}</b>\n"
+                        f"📏 O'lcham: <b>{html.escape(size_label)}</b>"
+                        f"{drink_line}\n"
                         f"📍 Manzil: <b>{html.escape(address)}</b>"
                         f"{loc_line}\n"
                         f"💰 Jami: <b>{total_price:,} so'm</b>",

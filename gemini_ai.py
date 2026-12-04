@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+import re
 import time
 import urllib.error
 import urllib.request
@@ -12,10 +13,11 @@ from storage import Storage
 logger = logging.getLogger(__name__)
 
 DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+ORDER_TAG_RE = re.compile(r"\[\[ORDER:(\{.*?\})\]\]", re.DOTALL)
 
 
 class GeminiAssistant:
-    """Gemini API client with Neon-backed conversation memory."""
+    """Gemini API client with Neon-backed conversation memory and order placement."""
 
     def __init__(
         self,
@@ -35,12 +37,16 @@ class GeminiAssistant:
         menu_text = format_menu_for_prompt()
         name_line = f"Имя клиента: {user_name}." if user_name else "Имя клиента пока не указано."
         return (
-            "Ты — дружелюбный ИИ-помощник пиццерии «Pizza bot».\n"
+            "Ты — дружелюбный ИИ-помощник и оператор заказов пиццерии «Pizza bot».\n"
             f"{name_line}\n"
             "Отвечай на том же языке, на котором пишет пользователь (узбекский или русский).\n"
-            "Будь кратким, полезным и вежливым. Помогай выбрать пиццу, рассказывай о составе и ценах, "
-            "отвечай на вопросы. Если пользователь хочет оформить заказ в чате, напомни, что он может "
-            "открыть Mini App или написать «пица» / нажать кнопку заказа.\n\n"
+            "Будь кратким, полезным и вежливым. Помогай выбрать пиццу и напитки, рассказывай о составе и ценах.\n"
+            "Если пользователь просит тебя оформить заказ прямо здесь в чате:\n"
+            "- Если не хватает названия пиццы или адреса доставки, коротко уточни их.\n"
+            "- Если указаны пицца (и при желании напиток) и адрес доставки (размер по умолчанию medium, количество 1), "
+            "подтверди заказ словами и в САМОМ КОНЦЕ ответа добавь ровно один служебный тег без markdown:\n"
+            '[[ORDER:{"pizza":"Пепперони","size":"medium","quantity":1,"drink":"Coca-Cola 0.5L","address":"адрес клиента"}]]\n'
+            "Значения size: только small, medium или large. Значение drink: точное название из меню напитков или пустая строка.\n\n"
             "Актуальное меню:\n"
             f"{menu_text}"
         )
@@ -75,15 +81,18 @@ class GeminiAssistant:
         text = "".join(part.get("text", "") for part in parts).strip()
         return text or "Kechirasiz, javob bera olmadim."
 
-    def ask(self, chat_id: int, user_message: str, user_name: str = "") -> str:
+    def ask_with_order(
+        self, chat_id: int, user_message: str, user_name: str = ""
+    ) -> tuple[str, dict[str, Any] | None]:
         clean_msg = user_message.strip()
         if not clean_msg:
-            return "Savolingizni yozing 🍕"
+            return "Savolingizni yozing 🍕", None
 
         if not self.is_configured:
             return (
                 "AI yordamchi hozircha sozlanmagan (GEMINI_API_KEY kiritilmagan). "
-                "Iltimos, Vercel yoki .env da GEMINI_API_KEY ni qo'shing."
+                "Iltimos, Vercel yoki .env da GEMINI_API_KEY ni qo'shing.",
+                None,
             )
 
         history = self.storage.get_chat_history(chat_id, limit=20)
@@ -107,13 +116,28 @@ class GeminiAssistant:
                 if exc.code in (429, 503) and attempt == 0:
                     time.sleep(1.2)
                     continue
-                return "AI bilan bog'lanishda xatolik yuz berdi. Keyinroq urinib ko'ring."
+                return "AI bilan bog'lanishda xatolik yuz berdi. Keyinroq urinib ko'ring.", None
             except Exception as exc:
                 logger.error("Gemini error: %s", exc)
-                return "AI javob bera olmadi. Keyinroq urinib ko'ring."
+                return "AI javob bera olmadi. Keyinroq urinib ko'ring.", None
         if last_err is not None:
-            return "AI bilan bog'lanishda xatolik yuz berdi. Keyinroq urinib ko'ring."
+            return "AI bilan bog'lanishda xatolik yuz berdi. Keyinroq urinib ko'ring.", None
+
+        order_data: dict[str, Any] | None = None
+        match = ORDER_TAG_RE.search(reply)
+        if match:
+            try:
+                parsed = json.loads(match.group(1))
+                if isinstance(parsed, dict) and parsed.get("pizza"):
+                    order_data = parsed
+            except Exception as exc:
+                logger.warning("Failed to parse AI order tag: %s", exc)
+            reply = ORDER_TAG_RE.sub("", reply).strip()
 
         self.storage.append_chat_message(chat_id, "user", clean_msg)
         self.storage.append_chat_message(chat_id, "model", reply)
+        return reply, order_data
+
+    def ask(self, chat_id: int, user_message: str, user_name: str = "") -> str:
+        reply, _ = self.ask_with_order(chat_id, user_message, user_name=user_name)
         return reply

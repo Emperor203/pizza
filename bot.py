@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from gemini_ai import GeminiAssistant
-from menu_data import PIZZA_SIZES, calculate_price
+from menu_data import PIZZA_SIZES, calculate_drink_price, calculate_price
 from storage import Storage
 
 logging.basicConfig(
@@ -451,7 +451,59 @@ class PizzaBot:
             elif text and not text.startswith("/"):
                 user_record = self.storage.get_user(chat_id)
                 user_name = user_record.get("name", "") if user_record else ""
-                ai_reply = self.assistant.ask(chat_id, text, user_name=user_name)
+                ai_reply, order_data = self.assistant.ask_with_order(
+                    chat_id, text, user_name=user_name
+                )
+                if order_data:
+                    pizza = str(order_data.get("pizza") or "").strip()
+                    size_key = str(order_data.get("size") or "medium").strip()
+                    if size_key not in PIZZA_SIZES:
+                        size_key = "medium"
+                    size_label = PIZZA_SIZES[size_key]
+                    try:
+                        qty = max(1, int(order_data.get("quantity") or 1))
+                    except (TypeError, ValueError):
+                        qty = 1
+                    drink = str(order_data.get("drink") or "").strip()
+                    address = str(order_data.get("address") or "Ko'rsatilmagan").strip()
+                    customer_name = user_name or from_user.get("first_name", "")
+                    total_price = calculate_price(pizza, size_key, qty) + (
+                        calculate_drink_price(drink, 1) if drink else 0
+                    )
+                    order_label = f"{pizza} + {drink}" if drink else pizza
+                    order_id = self.storage.create_order(
+                        chat_id=chat_id,
+                        customer_name=customer_name,
+                        pizza=order_label,
+                        size=size_label,
+                        quantity=qty,
+                        address=address,
+                        total_price=total_price,
+                    )
+                    drink_line = f"\n🥤 Ichimlik: <b>{html.escape(drink)}</b>" if drink else ""
+                    confirm = (
+                        f"{html.escape(ai_reply)}\n\n"
+                        f"✅ <b>Buyurtma #{order_id} rasmiylashtirildi!</b>\n"
+                        f"🍕 Pitsa: <b>{html.escape(pizza)}</b> x{qty}\n"
+                        f"📏 O'lcham: <b>{html.escape(size_label)}</b>"
+                        f"{drink_line}\n"
+                        f"📍 Manzil: <b>{html.escape(address)}</b>\n"
+                        f"💰 Jami: <b>{total_price:,} so'm</b>"
+                    )
+                    self.api.send_message(chat_id, confirm)
+                    if self.admin_chat_id:
+                        try:
+                            self.api.send_message(
+                                int(self.admin_chat_id),
+                                f"🆕 <b>AI buyurtma #{order_id}</b> ({html.escape(customer_name or str(chat_id))})\n"
+                                f"🍕 {html.escape(order_label)} x{qty} ({html.escape(size_label)})\n"
+                                f"📍 {html.escape(address)}\n"
+                                f"💰 {total_price:,} so'm",
+                            )
+                        except Exception as exc:
+                            logger.warning("Failed to notify admin of AI order: %s", exc)
+                    return
+
                 self.api.send_message(chat_id, html.escape(ai_reply))
                 return
             else:
