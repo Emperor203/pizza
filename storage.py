@@ -82,6 +82,17 @@ class Storage:
                     status TEXT DEFAULT 'new',
                     created_at TIMESTAMPTZ DEFAULT NOW()
                 );
+
+                CREATE TABLE IF NOT EXISTS custom_pizzas (
+                    id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    description TEXT NOT NULL,
+                    image TEXT DEFAULT '/images/margherita.jpg',
+                    price_small INT NOT NULL,
+                    price_medium INT NOT NULL,
+                    price_large INT NOT NULL,
+                    created_at TIMESTAMPTZ DEFAULT NOW()
+                );
                 """
             )
         conn.commit()
@@ -333,3 +344,108 @@ class Storage:
         orders = self._read_json("orders", [])
         user_orders = [o for o in orders if o.get("chat_id") == chat_id]
         return list(reversed(user_orders[-limit:]))
+
+    # ---------- Custom Pizzas (Admin Panel) ----------
+
+    def list_custom_pizzas(self) -> list[dict[str, Any]]:
+        if self.uses_postgres:
+            with self._connect() as conn, conn.cursor(cursor_factory=RealDictCursor) as cur:
+                cur.execute(
+                    """
+                    SELECT id, name, description, image, price_small, price_medium, price_large
+                    FROM custom_pizzas
+                    ORDER BY created_at DESC
+                    """
+                )
+                return [
+                    {
+                        "id": r["id"],
+                        "name": r["name"],
+                        "emoji": "🍕",
+                        "image": r["image"] or "/images/margherita.jpg",
+                        "description": r["description"],
+                        "prices": {
+                            "small": int(r["price_small"]),
+                            "medium": int(r["price_medium"]),
+                            "large": int(r["price_large"]),
+                        },
+                        "custom": True,
+                    }
+                    for r in cur.fetchall()
+                ]
+
+        items = self._read_json("custom_pizzas", [])
+        return [item for item in items if isinstance(item, dict)]
+
+    def add_custom_pizza(
+        self,
+        pizza_id: str,
+        name: str,
+        description: str,
+        price_small: int,
+        price_medium: int,
+        price_large: int,
+        image: str = "/images/margherita.jpg",
+    ) -> dict[str, Any]:
+        clean_image = image.strip() or "/images/margherita.jpg"
+        record = {
+            "id": pizza_id,
+            "name": name,
+            "emoji": "🍕",
+            "image": clean_image,
+            "description": description,
+            "prices": {
+                "small": int(price_small),
+                "medium": int(price_medium),
+                "large": int(price_large),
+            },
+            "custom": True,
+        }
+        if self.uses_postgres:
+            with self._connect() as conn, conn.cursor() as cur:
+                cur.execute(
+                    """
+                    INSERT INTO custom_pizzas (
+                        id, name, description, image, price_small, price_medium, price_large
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (id) DO UPDATE
+                    SET name = EXCLUDED.name,
+                        description = EXCLUDED.description,
+                        image = EXCLUDED.image,
+                        price_small = EXCLUDED.price_small,
+                        price_medium = EXCLUDED.price_medium,
+                        price_large = EXCLUDED.price_large
+                    """,
+                    (
+                        pizza_id,
+                        name,
+                        description,
+                        clean_image,
+                        int(price_small),
+                        int(price_medium),
+                        int(price_large),
+                    ),
+                )
+                conn.commit()
+            return record
+
+        items = [i for i in self._read_json("custom_pizzas", []) if i.get("id") != pizza_id]
+        items.insert(0, record)
+        self._write_json("custom_pizzas", items)
+        return record
+
+    def delete_custom_pizza(self, pizza_id: str) -> bool:
+        if self.uses_postgres:
+            with self._connect() as conn, conn.cursor() as cur:
+                cur.execute("DELETE FROM custom_pizzas WHERE id = %s", (pizza_id,))
+                deleted = cur.rowcount > 0
+                conn.commit()
+                return deleted
+
+        items = self._read_json("custom_pizzas", [])
+        new_items = [i for i in items if i.get("id") != pizza_id]
+        if len(new_items) == len(items):
+            return False
+        self._write_json("custom_pizzas", new_items)
+        return True

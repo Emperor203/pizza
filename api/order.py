@@ -84,7 +84,7 @@ class handler(BaseHTTPRequestHandler):
             storage.save_user(chat_id, name=customer_name)
 
         total_price = (
-            calculate_price(pizza, size_key, quantity=quantity)
+            calculate_price(pizza, size_key, quantity=quantity, storage=storage)
             + (calculate_drink_price(drink, drink_quantity) if drink else 0)
             + (calculate_sauce_price(sauce, 1) if sauce else 0)
         )

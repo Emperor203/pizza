@@ -40,6 +40,10 @@
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      overflow-x: hidden;
+      max-width: 100%;
+    }
     body {
       font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
       background: var(--bg);
@@ -48,7 +52,7 @@
       padding: 14px 14px 36px;
       -webkit-font-smoothing: antialiased;
     }
-    .container { max-width: 540px; margin: 0 auto; }
+    .container { max-width: 540px; width: 100%; margin: 0 auto; }
 
     header {
       display: flex;
@@ -268,13 +272,17 @@
       padding: 16px;
       display: grid;
       gap: 15px;
+      width: 100%;
     }
+    .form-card > *, .modal-body > * { min-width: 0; }
     .pizza-strip {
       display: flex;
       gap: 8px;
       overflow-x: auto;
       padding-bottom: 4px;
       scrollbar-width: none;
+      width: 100%;
+      max-width: 100%;
     }
     .pizza-strip::-webkit-scrollbar { display: none; }
     .strip-item {
@@ -452,7 +460,10 @@
       font-weight: 700;
     }
     .modal-desc { font-size: 13px; color: var(--muted); line-height: 1.5; }
-    .modal-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .modal-grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+    @media (max-width: 400px) {
+      .modal-grid-2 { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
@@ -843,9 +854,12 @@
         const dRow = document.createElement('div');
         dRow.className = 'drink-row';
         dRow.innerHTML = `
-          <div>
-            <div class="drink-name">${drink.name}</div>
-            <div class="drink-desc">${drink.description}</div>
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+            <img src="${drink.image || '/images/drinks/cola.jpg'}" alt="${drink.name}" style="width:52px;height:52px;border-radius:9px;object-fit:cover;flex-shrink:0;background:var(--bg-elevated);" />
+            <div style="min-width:0;">
+              <div class="drink-name">${drink.name}</div>
+              <div class="drink-desc">${drink.description}</div>
+            </div>
           </div>
           <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
             <span class="price-tag">${formatPrice(drink.price)}</span>

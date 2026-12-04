@@ -34,7 +34,7 @@ class GeminiAssistant:
         return bool(self.api_key)
 
     def _build_system_instruction(self, user_name: str = "") -> str:
-        menu_text = format_menu_for_prompt()
+        menu_text = format_menu_for_prompt(self.storage)
         name_line = f"Имя клиента: {user_name}." if user_name else "Имя клиента пока не указано."
         return (
             "Ты — дружелюбный ИИ-помощник и оператор заказов пиццерии «Pizza bot».\n"

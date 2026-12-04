@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pizza Bot — Admin Panel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #141210;
+      --bg-elevated: #1c1916;
+      --surface: #221e1a;
+      --border: #312b25;
+      --text: #f5efe6;
+      --muted: #a69b8d;
+      --accent: #c93b2b;
+      --accent-hover: #ad3022;
+      --accent-text: #fffdf9;
+      --basil: #3c8c54;
+      --basil-bg: rgba(60, 140, 84, 0.14);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px 16px 48px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .container { max-width: 640px; margin: 0 auto; display: grid; gap: 18px; }
+    header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .eyebrow {
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      font-weight: 700;
+      margin-bottom: 3px;
+    }
+    h1 {
+      font-family: "Fraunces", Georgia, serif;
+      font-size: 26px;
+      font-weight: 700;
+    }
+    .link-btn {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+      text-decoration: none;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      border-radius: 9px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      display: grid;
+      gap: 12px;
+    }
+    .card-title {
+      font-family: "Fraunces", Georgia, serif;
+      font-size: 18px;
+      font-weight: 600;
+    }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      display: block;
+      margin-bottom: 5px;
+    }
+    input, textarea, select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 14px;
+      outline: none;
+    }
+    input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+    .btn {
+      border: none;
+      background: var(--accent);
+      color: var(--accent-text);
+      padding: 11px 16px;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { background: var(--accent-hover); }
+    .btn-danger {
+      background: rgba(201, 59, 43, 0.16);
+      color: #f07b6e;
+      border: 1px solid rgba(201, 59, 43, 0.35);
+      padding: 7px 11px;
+      font-size: 12px;
+    }
+    .btn-danger:hover { background: rgba(201, 59, 43, 0.28); }
+    .status { font-size: 13px; padding: 10px 12px; border-radius: 10px; display: none; font-weight: 600; }
+    .status.ok { display: block; background: var(--basil-bg); color: var(--basil); }
+    .status.err { display: block; background: rgba(201, 59, 43, 0.14); color: #e56b5d; }
+    .pizza-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    .pizza-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .pizza-left img { width: 52px; height: 52px; border-radius: 8px; object-fit: cover; flex-shrink: 0; }
+    .pizza-name { font-weight: 700; font-size: 14px; }
+    .pizza-meta { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: var(--basil-bg);
+      color: var(--basil);
+      margin-left: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <div class="eyebrow">Forno Napoletano</div>
+        <h1>Admin Panel</h1>
+      </div>
+      <a class="link-btn" href="/app">Mini App &rarr;</a>
+    </header>
+
+    <form id="addPizzaForm" class="card">
+      <div class="card-title">Yangi pitsa qo'shish</div>
+      <div>
+        <label for="adminPin">Admin PIN (sukut bo'yicha: admin123)</label>
+        <input id="adminPin" type="password" placeholder="Admin PIN" required />
+      </div>
+      <div>
+        <label for="pizzaName">Pitsa nomi</label>
+        <input id="pizzaName" type="text" placeholder="Masalan: Diavola" required />
+      </div>
+      <div>
+        <label for="pizzaDesc">Tarkibi / tavsifi</label>
+        <textarea id="pizzaDesc" rows="2" placeholder="Masalan: Achchiq salyami, motsarella, tomat sousi, chili" required></textarea>
+      </div>
+      <div class="grid-3">
+        <div>
+          <label for="priceSmall">25 sm (so'm)</label>
+          <input id="priceSmall" type="number" value="65000" min="1000" required />
+        </div>
+        <div>
+          <label for="priceMedium">30 sm (so'm)</label>
+          <input id="priceMedium" type="number" value="85000" min="1000" required />
+        </div>
+        <div>
+          <label for="priceLarge">35 sm (so'm)</label>
+          <input id="priceLarge" type="number" value="105000" min="1000" required />
+        </div>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label for="imagePreset">Rasm tanlash</label>
+          <select id="imagePreset">
+            <option value="/images/margherita.jpg">Margarita</option>
+            <option value="/images/pepperoni.jpg">Pepperoni</option>
+            <option value="/images/four_cheese.jpg">To'rt pishloq</option>
+            <option value="/images/caesar.jpg">Sezar</option>
+            <option value="/images/meat.jpg">Go'shtli</option>
+            <option value="/images/bbq_chicken.jpg">BBQ Tovuqli</option>
+          </select>
+        </div>
+        <div>
+          <label for="pizzaImage">Yoki rasm URL</label>
+          <input id="pizzaImage" type="text" value="/images/margherita.jpg" />
+        </div>
+      </div>
+      <button type="submit" class="btn">Pitsa qo'shish</button>
+      <div id="formStatus" class="status"></div>
+    </form>
+
+    <div class="card">
+      <div class="card-title">Hozirgi menyu</div>
+      <div id="pizzaList" style="display:grid;gap:8px;"></div>
+    </div>
+  </div>
+
+  <script>
+    const pinInput = document.getElementById('adminPin');
+    const savedPin = sessionStorage.getItem('pizza_admin_pin');
+    if (savedPin) pinInput.value = savedPin;
+
+    document.getElementById('imagePreset').addEventListener('change', (e) => {
+      document.getElementById('pizzaImage').value = e.target.value;
+    });
+
+    async function loadPizzas() {
+      const res = await fetch('/api/admin/pizzas');
+      const data = await res.json();
+      const list = document.getElementById('pizzaList');
+      list.innerHTML = '';
+      (data.pizzas || []).forEach(p => {
+        const row = document.createElement('div');
+        row.className = 'pizza-item';
+        row.innerHTML = `
+          <div class="pizza-left">
+            <img src="${p.image || '/images/margherita.jpg'}" alt="${p.name}" />
+            <div>
+              <div class="pizza-name">${p.name}${p.custom ? '<span class="badge">Yangi</span>' : ''}</div>
+              <div class="pizza-meta">${Number(p.prices.small).toLocaleString('ru-RU')} / ${Number(p.prices.medium).toLocaleString('ru-RU')} / ${Number(p.prices.large).toLocaleString('ru-RU')} so'm</div>
+            </div>
+          </div>
+          ${p.custom ? `<button type="button" class="btn btn-danger" data-id="${p.id}">O'chirish</button>` : ''}
+        `;
+        const delBtn = row.querySelector('.btn-danger');
+        if (delBtn) {
+          delBtn.addEventListener('click', async () => {
+            const pin = pinInput.value.trim();
+            if (!pin) return alert('Admin PIN kiriting');
+            const r = await fetch(`/api/admin/pizzas?id=${encodeURIComponent(p.id)}`, {
+              method: 'DELETE',
+              headers: { 'X-Admin-Pin': pin },
+            });
+            const d = await r.json();
+            if (d.ok) loadPizzas();
+            else alert(d.error || 'Xatolik');
+          });
+        }
+        list.appendChild(row);
+      });
+    }
+
+    document.getElementById('addPizzaForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const status = document.getElementById('formStatus');
+      status.className = 'status';
+      const pin = pinInput.value.trim();
+      sessionStorage.setItem('pizza_admin_pin', pin);
+
+      const res = await fetch('/api/admin/pizzas', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Admin-Pin': pin,
+        },
+        body: JSON.stringify({
+          name: document.getElementById('pizzaName').value.trim(),
+          description: document.getElementById('pizzaDesc').value.trim(),
+          price_small: Number(document.getElementById('priceSmall').value),
+          price_medium: Number(document.getElementById('priceMedium').value),
+          price_large: Number(document.getElementById('priceLarge').value),
+          image: document.getElementById('pizzaImage').value.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        status.textContent = `✅ "${data.pizza.name}" menyuga qo'shildi!`;
+        status.className = 'status ok';
+        document.getElementById('pizzaName').value = '';
+        document.getElementById('pizzaDesc').value = '';
+        loadPizzas();
+      } else {
+        status.textContent = data.error || 'Xatolik yuz berdi';
+        status.className = 'status err';
+      }
+    });
+
+    loadPizzas();
+  </script>
+</body>
+</html>

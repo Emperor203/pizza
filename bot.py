@@ -622,7 +622,7 @@ class PizzaBot:
             drink = str(order_data.get("drink") or "").strip()
             address = str(order_data.get("address") or "Ko'rsatilmagan").strip()
             customer_name = user_name or from_user.get("first_name", "")
-            total_price = calculate_price(pizza, size_key, qty) + (
+            total_price = calculate_price(pizza, size_key, qty, storage=self.storage) + (
                 calculate_drink_price(drink, 1) if drink else 0
             )
             order_label = f"{pizza} + {drink}" if drink else pizza

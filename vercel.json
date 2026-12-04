@@ -7,6 +7,14 @@
     {
       "source": "/app",
       "destination": "/app.html"
+    },
+    {
+      "source": "/admin",
+      "destination": "/admin.html"
+    },
+    {
+      "source": "/api/admin/pizzas",
+      "destination": "/api/admin_pizzas"
     }
   ]
 }

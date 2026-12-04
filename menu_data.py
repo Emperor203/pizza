@@ -61,42 +61,49 @@ DRINKS_MENU: list[dict[str, Any]] = [
     {
         "id": "cola_05",
         "name": "Coca-Cola 0.5L",
+        "image": "/images/drinks/cola.jpg",
         "description": "Охлаждённый классический напиток.",
         "price": 12000,
     },
     {
         "id": "cola_15",
         "name": "Coca-Cola 1.5L",
+        "image": "/images/drinks/cola.jpg",
         "description": "Большая бутылка для компании.",
         "price": 20000,
     },
     {
         "id": "fanta_05",
         "name": "Fanta Orange 0.5L",
+        "image": "/images/drinks/fanta.jpg",
         "description": "Апельсиновый газированный напиток.",
         "price": 12000,
     },
     {
         "id": "sprite_05",
         "name": "Sprite 0.5L",
+        "image": "/images/drinks/sprite.jpg",
         "description": "Освежающий вкус лайма и лимона.",
         "price": 12000,
     },
     {
         "id": "ice_tea",
         "name": "Fuse Tea Персик 0.5L",
+        "image": "/images/drinks/ice_tea.jpg",
         "description": "Холодный чай со вкусом персика.",
         "price": 13000,
     },
     {
         "id": "lemonade",
         "name": "Домашний лимонад 0.4L",
+        "image": "/images/drinks/lemonade.jpg",
         "description": "Свежий лимон, мята и тростниковый сахар.",
         "price": 18000,
     },
     {
         "id": "water",
         "name": "Вода без газа 0.5L",
+        "image": "/images/drinks/sprite.jpg",
         "description": "Чистая артезианская вода.",
         "price": 6000,
     },
@@ -130,9 +137,19 @@ SAUCES_MENU: list[dict[str, Any]] = [
 ]
 
 
-def find_pizza(query: str) -> dict[str, Any] | None:
+def get_all_pizzas(storage: Any = None) -> list[dict[str, Any]]:
+    custom: list[dict[str, Any]] = []
+    if storage is not None:
+        try:
+            custom = storage.list_custom_pizzas()
+        except Exception:
+            custom = []
+    return custom + list(PIZZA_MENU)
+
+
+def find_pizza(query: str, storage: Any = None) -> dict[str, Any] | None:
     q = query.strip().lower()
-    for item in PIZZA_MENU:
+    for item in get_all_pizzas(storage):
         if item["id"] == q or item["name"].lower() == q:
             return item
     return None
@@ -154,8 +171,10 @@ def find_sauce(query: str) -> dict[str, Any] | None:
     return None
 
 
-def calculate_price(pizza_name: str, size_key_or_label: str, quantity: int = 1) -> int:
-    item = find_pizza(pizza_name)
+def calculate_price(
+    pizza_name: str, size_key_or_label: str, quantity: int = 1, storage: Any = None
+) -> int:
+    item = find_pizza(pizza_name, storage=storage)
     if not item:
         return 0
     size_key = size_key_or_label
@@ -182,9 +201,9 @@ def calculate_sauce_price(sauce_name: str, quantity: int = 1) -> int:
     return int(item["price"]) * max(0, quantity)
 
 
-def format_menu_for_prompt() -> str:
+def format_menu_for_prompt(storage: Any = None) -> str:
     lines = ["Пиццы:"]
-    for item in PIZZA_MENU:
+    for item in get_all_pizzas(storage):
         p = item["prices"]
         lines.append(
             f"- {item['name']} ({item['description']}) — "
