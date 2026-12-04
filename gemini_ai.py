@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+import time
 import urllib.error
 import urllib.request
 from typing import Any
@@ -10,7 +11,7 @@ from storage import Storage
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 
 
 class GeminiAssistant:
@@ -92,15 +93,26 @@ class GeminiAssistant:
             contents.append({"role": role, "parts": [{"text": item.get("content", "")}]})
         contents.append({"role": "user", "parts": [{"text": clean_msg}]})
 
-        try:
-            reply = self._call_gemini(contents, self._build_system_instruction(user_name))
-        except urllib.error.HTTPError as exc:
-            err_body = exc.read().decode("utf-8", errors="ignore")
-            logger.error("Gemini HTTP error %s: %s", exc.code, err_body)
+        last_err: Exception | None = None
+        reply = ""
+        for attempt in range(2):
+            try:
+                reply = self._call_gemini(contents, self._build_system_instruction(user_name))
+                last_err = None
+                break
+            except urllib.error.HTTPError as exc:
+                err_body = exc.read().decode("utf-8", errors="ignore")
+                logger.error("Gemini HTTP error %s: %s", exc.code, err_body)
+                last_err = exc
+                if exc.code in (429, 503) and attempt == 0:
+                    time.sleep(1.2)
+                    continue
+                return "AI bilan bog'lanishda xatolik yuz berdi. Keyinroq urinib ko'ring."
+            except Exception as exc:
+                logger.error("Gemini error: %s", exc)
+                return "AI javob bera olmadi. Keyinroq urinib ko'ring."
+        if last_err is not None:
             return "AI bilan bog'lanishda xatolik yuz berdi. Keyinroq urinib ko'ring."
-        except Exception as exc:
-            logger.error("Gemini error: %s", exc)
-            return "AI javob bera olmadi. Keyinroq urinib ko'ring."
 
         self.storage.append_chat_message(chat_id, "user", clean_msg)
         self.storage.append_chat_message(chat_id, "model", reply)
