@@ -11,7 +11,7 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from bot import TelegramAPI, load_env
-from menu_data import PIZZA_SIZES, calculate_drink_price, calculate_price
+from menu_data import PIZZA_SIZES, calculate_drink_price, calculate_price, calculate_sauce_price
 from storage import Storage
 
 load_env(ROOT_DIR / ".env")
@@ -45,6 +45,7 @@ class handler(BaseHTTPRequestHandler):
         size_key = str(data.get("size") or "medium").strip()
         size_label = PIZZA_SIZES.get(size_key, size_key)
         drink = str(data.get("drink") or "").strip()
+        sauce = str(data.get("sauce") or "").strip()
         address = str(data.get("address") or "").strip()
         customer_name = str(data.get("customer_name") or "").strip()
         try:
@@ -82,10 +83,13 @@ class handler(BaseHTTPRequestHandler):
         if chat_id and customer_name:
             storage.save_user(chat_id, name=customer_name)
 
-        total_price = calculate_price(pizza, size_key, quantity=quantity) + (
-            calculate_drink_price(drink, drink_quantity) if drink else 0
+        total_price = (
+            calculate_price(pizza, size_key, quantity=quantity)
+            + (calculate_drink_price(drink, drink_quantity) if drink else 0)
+            + (calculate_sauce_price(sauce, 1) if sauce else 0)
         )
-        order_label = f"{pizza} + {drink} x{drink_quantity}" if drink else pizza
+        extras = [x for x in [f"{drink} x{drink_quantity}" if drink else "", sauce] if x]
+        order_label = f"{pizza} + {', '.join(extras)}" if extras else pizza
         order_id = storage.create_order(
             chat_id=chat_id,
             customer_name=customer_name,
@@ -111,12 +115,14 @@ class handler(BaseHTTPRequestHandler):
                 if drink
                 else ""
             )
+            sauce_line = f"\n🥣 Sous: <b>{html.escape(sauce)}</b>" if sauce else ""
 
             summary = (
                 f"✅ <b>Buyurtma #{order_id} qabul qilindi!</b>\n\n"
                 f"🍕 Pitsa: <b>{html.escape(pizza)}</b> x{quantity}\n"
                 f"📏 O'lcham: <b>{html.escape(size_label)}</b>"
-                f"{drink_line}\n"
+                f"{drink_line}"
+                f"{sauce_line}\n"
                 f"📍 Manzil: <b>{html.escape(address)}</b>"
                 f"{loc_line}\n"
                 f"💰 Jami: <b>{total_price:,} so'm</b>"
@@ -137,7 +143,8 @@ class handler(BaseHTTPRequestHandler):
                         f"👤 Mijoz: <b>{html.escape(customer_name or str(chat_id))}</b>\n\n"
                         f"🍕 Pitsa: <b>{html.escape(pizza)}</b> x{quantity}\n"
                         f"📏 O'lcham: <b>{html.escape(size_label)}</b>"
-                        f"{drink_line}\n"
+                        f"{drink_line}"
+                        f"{sauce_line}\n"
                         f"📍 Manzil: <b>{html.escape(address)}</b>"
                         f"{loc_line}\n"
                         f"💰 Jami: <b>{total_price:,} so'm</b>",

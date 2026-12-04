@@ -102,6 +102,33 @@ DRINKS_MENU: list[dict[str, Any]] = [
     },
 ]
 
+SAUCES_MENU: list[dict[str, Any]] = [
+    {
+        "id": "garlic",
+        "name": "Чесночный соус",
+        "description": "Сливочный соус со свежим чесноком и зеленью.",
+        "price": 5000,
+    },
+    {
+        "id": "cheese",
+        "name": "Сырный соус",
+        "description": "Нежный тёплый соус на основе чеддера.",
+        "price": 5000,
+    },
+    {
+        "id": "bbq",
+        "name": "Соус Барбекю",
+        "description": "Дымный сладковато-пряный соус BBQ.",
+        "price": 5000,
+    },
+    {
+        "id": "chili",
+        "name": "Острый Чили соус",
+        "description": "Для любителей яркой остринки.",
+        "price": 5000,
+    },
+]
+
 
 def find_pizza(query: str) -> dict[str, Any] | None:
     q = query.strip().lower()
@@ -114,6 +141,14 @@ def find_pizza(query: str) -> dict[str, Any] | None:
 def find_drink(query: str) -> dict[str, Any] | None:
     q = query.strip().lower()
     for item in DRINKS_MENU:
+        if item["id"] == q or item["name"].lower() == q:
+            return item
+    return None
+
+
+def find_sauce(query: str) -> dict[str, Any] | None:
+    q = query.strip().lower()
+    for item in SAUCES_MENU:
         if item["id"] == q or item["name"].lower() == q:
             return item
     return None
@@ -140,6 +175,13 @@ def calculate_drink_price(drink_name: str, quantity: int = 1) -> int:
     return int(item["price"]) * max(0, quantity)
 
 
+def calculate_sauce_price(sauce_name: str, quantity: int = 1) -> int:
+    item = find_sauce(sauce_name)
+    if not item:
+        return 0
+    return int(item["price"]) * max(0, quantity)
+
+
 def format_menu_for_prompt() -> str:
     lines = ["Пиццы:"]
     for item in PIZZA_MENU:
@@ -151,4 +193,7 @@ def format_menu_for_prompt() -> str:
     lines.append("\nНапитки:")
     for drink in DRINKS_MENU:
         lines.append(f"- {drink['name']} ({drink['description']}) — {drink['price']:,} сум")
+    lines.append("\nСоусы:")
+    for sauce in SAUCES_MENU:
+        lines.append(f"- {sauce['name']} ({sauce['description']}) — {sauce['price']:,} сум")
     return "\n".join(lines)

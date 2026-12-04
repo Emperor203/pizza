@@ -7,7 +7,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from menu_data import DRINKS_MENU, PIZZA_MENU, PIZZA_SIZES
+from menu_data import DRINKS_MENU, PIZZA_MENU, PIZZA_SIZES, SAUCES_MENU
 
 
 class handler(BaseHTTPRequestHandler):
@@ -17,6 +17,7 @@ class handler(BaseHTTPRequestHandler):
                 "ok": True,
                 "menu": PIZZA_MENU,
                 "drinks": DRINKS_MENU,
+                "sauces": SAUCES_MENU,
                 "sizes": PIZZA_SIZES,
             },
             ensure_ascii=False,

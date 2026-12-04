@@ -397,6 +397,62 @@
     .status-msg { font-size: 13px; padding: 11px 12px; border-radius: 10px; display: none; line-height: 1.4; }
     .status-msg.ok { display: block; background: var(--basil-bg); color: var(--basil); font-weight: 600; }
     .status-msg.err { display: block; background: rgba(201, 59, 43, 0.14); color: #e56b5d; font-weight: 600; }
+
+    /* Pizza Detail Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 9, 8, 0.72);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 50;
+      padding: 12px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-sheet {
+      width: 100%;
+      max-width: 520px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      overflow: hidden;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal-media {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      background: var(--bg-elevated);
+    }
+    .modal-media img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .modal-close {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(20, 18, 16, 0.75);
+      color: #fff;
+      font-size: 18px;
+      cursor: pointer;
+    }
+    .modal-body { padding: 16px; display: grid; gap: 12px; }
+    .modal-title {
+      font-family: "Fraunces", Georgia, serif;
+      font-size: 22px;
+      font-weight: 700;
+    }
+    .modal-desc { font-size: 13px; color: var(--muted); line-height: 1.5; }
+    .modal-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   </style>
 </head>
 <body>
@@ -420,6 +476,8 @@
       <div id="menuList" class="menu-list"></div>
       <div class="section-label" style="margin-top:20px;">Ichimliklar</div>
       <div id="drinksList" class="drinks-list"></div>
+      <div class="section-label" style="margin-top:20px;">Souslar</div>
+      <div id="saucesList" class="drinks-list"></div>
     </section>
 
     <section id="tab-order" class="panel">
@@ -440,9 +498,15 @@
             <button type="button" class="qty-btn" id="qtyPlus">+</button>
           </div>
         </div>
-        <div>
-          <label for="orderDrink">Ichimlik (ixtiyoriy)</label>
-          <select id="orderDrink"></select>
+        <div class="modal-grid-2">
+          <div>
+            <label for="orderDrink">Ichimlik (ixtiyoriy)</label>
+            <select id="orderDrink"></select>
+          </div>
+          <div>
+            <label for="orderSauce">Sous (ixtiyoriy)</label>
+            <select id="orderSauce"></select>
+          </div>
         </div>
         <div>
           <label for="orderName">Ismingiz</label>
@@ -467,6 +531,36 @@
         <div id="orderStatus" class="status-msg"></div>
       </form>
     </section>
+  </div>
+
+  <div id="pizzaModal" class="modal-backdrop">
+    <div class="modal-sheet">
+      <div class="modal-media">
+        <img id="modalImg" src="" alt="" />
+        <button type="button" class="modal-close" id="modalClose">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div>
+          <h2 id="modalTitle" class="modal-title"></h2>
+          <p id="modalDesc" class="modal-desc" style="margin-top:4px;"></p>
+        </div>
+        <div>
+          <label>O'lcham</label>
+          <div id="modalSizePills" class="size-pills"></div>
+        </div>
+        <div class="modal-grid-2">
+          <div>
+            <label for="modalDrink">Ichimlik</label>
+            <select id="modalDrink"></select>
+          </div>
+          <div>
+            <label for="modalSauce">Sous</label>
+            <select id="modalSauce"></select>
+          </div>
+        </div>
+        <button type="button" class="btn" id="modalOrderBtn" style="padding:13px 16px;font-size:14px;width:100%;"></button>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -497,10 +591,13 @@
 
     let menuData = [];
     let drinksData = [];
+    let saucesData = [];
     let selectedPizza = '';
     let selectedSize = 'medium';
     let selectedDrink = '';
+    let selectedSauce = '';
     let quantity = 1;
+    let modalPizza = null;
     let userLat = null;
     let userLon = null;
     let locRequested = false;
@@ -580,14 +677,87 @@
       const unit = item ? (item.prices[selectedSize] || 0) : 0;
       const drinkItem = drinksData.find(d => d.name === selectedDrink);
       const drinkPrice = drinkItem ? (drinkItem.price || 0) : 0;
-      document.getElementById('orderTotal').textContent = formatPrice(unit * quantity + drinkPrice);
+      const sauceItem = saucesData.find(s => s.name === selectedSauce);
+      const saucePrice = sauceItem ? (sauceItem.price || 0) : 0;
+      document.getElementById('orderTotal').textContent = formatPrice(unit * quantity + drinkPrice + saucePrice);
     }
+
+    function openPizzaModal(item) {
+      modalPizza = item;
+      document.getElementById('modalImg').src = item.image || '/images/margherita.jpg';
+      document.getElementById('modalImg').alt = item.name;
+      document.getElementById('modalTitle').textContent = item.name;
+      document.getElementById('modalDesc').textContent = item.description;
+      document.getElementById('modalDrink').value = selectedDrink;
+      document.getElementById('modalSauce').value = selectedSauce;
+      renderModalSizePills();
+      updateModalButton();
+      document.getElementById('pizzaModal').classList.add('open');
+    }
+
+    function closePizzaModal() {
+      document.getElementById('pizzaModal').classList.remove('open');
+    }
+
+    function renderModalSizePills() {
+      const container = document.getElementById('modalSizePills');
+      container.innerHTML = '';
+      if (!modalPizza) return;
+      ['small', 'medium', 'large'].forEach(key => {
+        const price = modalPizza.prices[key] || 0;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `size-pill${selectedSize === key ? ' active' : ''}`;
+        btn.innerHTML = `<strong>${SIZE_SHORT[key]}</strong><small>${Number(price).toLocaleString('ru-RU')}</small>`;
+        btn.addEventListener('click', () => {
+          selectedSize = key;
+          renderModalSizePills();
+          renderSizePills();
+          updateModalButton();
+          updateTotal();
+        });
+        container.appendChild(btn);
+      });
+    }
+
+    function updateModalButton() {
+      if (!modalPizza) return;
+      const base = modalPizza.prices[selectedSize] || 0;
+      const d = drinksData.find(x => x.name === document.getElementById('modalDrink').value);
+      const s = saucesData.find(x => x.name === document.getElementById('modalSauce').value);
+      const sum = base + (d ? d.price : 0) + (s ? s.price : 0);
+      document.getElementById('modalOrderBtn').textContent = `Buyurtma berish · ${formatPrice(sum)}`;
+    }
+
+    document.getElementById('modalClose').addEventListener('click', closePizzaModal);
+    document.getElementById('pizzaModal').addEventListener('click', (e) => {
+      if (e.target.id === 'pizzaModal') closePizzaModal();
+    });
+    document.getElementById('modalDrink').addEventListener('change', (e) => {
+      selectedDrink = e.target.value;
+      document.getElementById('orderDrink').value = selectedDrink;
+      updateModalButton();
+      updateTotal();
+    });
+    document.getElementById('modalSauce').addEventListener('change', (e) => {
+      selectedSauce = e.target.value;
+      document.getElementById('orderSauce').value = selectedSauce;
+      updateModalButton();
+      updateTotal();
+    });
+    document.getElementById('modalOrderBtn').addEventListener('click', () => {
+      if (modalPizza) {
+        selectPizza(modalPizza.name, true);
+      }
+      closePizzaModal();
+    });
 
     async function loadMenu() {
       const res = await fetch('/api/menu');
       const data = await res.json();
       menuData = data.menu || [];
       drinksData = data.drinks || [];
+      saucesData = data.sauces || [];
       if (menuData.length > 0 && !selectedPizza) {
         selectedPizza = menuData[0].name;
       }
@@ -595,13 +765,21 @@
       const heroSlot = document.getElementById('heroSlot');
       const menuList = document.getElementById('menuList');
       const drinksList = document.getElementById('drinksList');
+      const saucesList = document.getElementById('saucesList');
       const strip = document.getElementById('pizzaStrip');
       const drinkSelect = document.getElementById('orderDrink');
+      const sauceSelect = document.getElementById('orderSauce');
+      const modalDrink = document.getElementById('modalDrink');
+      const modalSauce = document.getElementById('modalSauce');
       heroSlot.innerHTML = '';
       menuList.innerHTML = '';
       drinksList.innerHTML = '';
+      saucesList.innerHTML = '';
       strip.innerHTML = '';
       drinkSelect.innerHTML = '<option value="">Ichimliksiz</option>';
+      modalDrink.innerHTML = '<option value="">Ichimliksiz</option>';
+      sauceSelect.innerHTML = '<option value="">Soussiz</option>';
+      modalSauce.innerHTML = '<option value="">Soussiz</option>';
 
       const featured = menuData.find(p => p.id === 'pepperoni') || menuData[0];
       if (featured) {
@@ -618,13 +796,14 @@
             </div>
           </div>
         `;
-        hero.addEventListener('click', () => selectPizza(featured.name, true));
+        hero.addEventListener('click', () => openPizzaModal(featured));
         heroSlot.appendChild(hero);
       }
 
       menuData.forEach(item => {
         const row = document.createElement('article');
         row.className = 'pizza-row';
+        row.style.cursor = 'pointer';
         row.innerHTML = `
           <img class="pizza-thumb" src="${item.image || '/images/margherita.jpg'}" alt="${item.name}" loading="lazy" />
           <div class="pizza-info">
@@ -638,7 +817,11 @@
             </div>
           </div>
         `;
-        row.querySelector('.select-pizza-btn').addEventListener('click', () => selectPizza(item.name, true));
+        row.addEventListener('click', () => openPizzaModal(item));
+        row.querySelector('.select-pizza-btn').addEventListener('click', (e) => {
+          e.stopPropagation();
+          selectPizza(item.name, true);
+        });
         menuList.appendChild(row);
 
         const stripBtn = document.createElement('button');
@@ -655,6 +838,7 @@
         opt.value = drink.name;
         opt.textContent = `${drink.name} (${formatPrice(drink.price)})`;
         drinkSelect.appendChild(opt);
+        modalDrink.appendChild(opt.cloneNode(true));
 
         const dRow = document.createElement('div');
         dRow.className = 'drink-row';
@@ -677,12 +861,44 @@
         drinksList.appendChild(dRow);
       });
 
+      saucesData.forEach(sauce => {
+        const opt = document.createElement('option');
+        opt.value = sauce.name;
+        opt.textContent = `${sauce.name} (${formatPrice(sauce.price)})`;
+        sauceSelect.appendChild(opt);
+        modalSauce.appendChild(opt.cloneNode(true));
+
+        const sRow = document.createElement('div');
+        sRow.className = 'drink-row';
+        sRow.innerHTML = `
+          <div>
+            <div class="drink-name">${sauce.name}</div>
+            <div class="drink-desc">${sauce.description}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
+            <span class="price-tag">${formatPrice(sauce.price)}</span>
+            <button type="button" class="btn btn-secondary">Qo'shish</button>
+          </div>
+        `;
+        sRow.querySelector('button').addEventListener('click', () => {
+          selectedSauce = sauce.name;
+          sauceSelect.value = sauce.name;
+          updateTotal();
+          switchTab('order');
+        });
+        saucesList.appendChild(sRow);
+      });
+
       renderSizePills();
       updateTotal();
     }
 
     document.getElementById('orderDrink').addEventListener('change', (e) => {
       selectedDrink = e.target.value;
+      updateTotal();
+    });
+    document.getElementById('orderSauce').addEventListener('change', (e) => {
+      selectedSauce = e.target.value;
       updateTotal();
     });
 
@@ -722,6 +938,7 @@
             size: selectedSize,
             quantity,
             drink: selectedDrink,
+            sauce: selectedSauce,
             customer_name: document.getElementById('orderName').value.trim(),
             address: addr,
             latitude: userLat,

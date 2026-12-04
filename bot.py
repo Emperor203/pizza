@@ -387,7 +387,8 @@ class PizzaBot:
 
             self.api.send_message(
                 chat_id,
-                f"Assalomu alaykum, <b>{html.escape(display_name)}</b>! {BOT_NAME}ga xush kelibsiz! 🍕",
+                f"Assalomu alaykum, <b>{html.escape(display_name)}</b>! {BOT_NAME}ga xush kelibsiz! 🍕\n\n"
+                "Buyurtma berishda qiynalsangiz, shu chatga yozing — AI yordamchimiz o'zi tanlashga va buyurtma berishga yordam beradi 🤖",
                 reply_markup=start_inline_keyboard(self.webapp_url),
             )
             return
