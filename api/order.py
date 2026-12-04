@@ -49,13 +49,17 @@ class handler(BaseHTTPRequestHandler):
         address = str(data.get("address") or "").strip()
         customer_name = str(data.get("customer_name") or "").strip()
         try:
-            quantity = max(1, int(data.get("quantity") or 1))
+            quantity = max(0, int(data.get("quantity") or (1 if pizza else 0)))
         except (TypeError, ValueError):
-            quantity = 1
+            quantity = 1 if pizza else 0
         try:
-            drink_quantity = max(1, int(data.get("drink_quantity") or 1)) if drink else 0
+            drink_quantity = max(0, int(data.get("drink_quantity") or (1 if drink else 0)))
         except (TypeError, ValueError):
             drink_quantity = 1 if drink else 0
+        try:
+            sauce_quantity = max(0, int(data.get("sauce_quantity") or (1 if sauce else 0)))
+        except (TypeError, ValueError):
+            sauce_quantity = 1 if sauce else 0
 
         raw_lat = data.get("latitude")
         raw_lon = data.get("longitude")
@@ -69,10 +73,11 @@ class handler(BaseHTTPRequestHandler):
                 latitude = None
                 longitude = None
 
-        if not pizza or (not address and (latitude is None or longitude is None)):
+        has_item = bool((pizza and quantity > 0) or (drink and drink_quantity > 0) or (sauce and sauce_quantity > 0))
+        if not has_item or (not address and (latitude is None or longitude is None)):
             self._send_json(
                 400,
-                {"ok": False, "error": "Pizza va manzil (yoki GPS joylashuv) kiritilishi shart."},
+                {"ok": False, "error": "Kamida bitta mahsulot va manzil (yoki GPS joylashuv) kiritilishi shart."},
             )
             return
 
@@ -84,18 +89,24 @@ class handler(BaseHTTPRequestHandler):
             storage.save_user(chat_id, name=customer_name)
 
         total_price = (
-            calculate_price(pizza, size_key, quantity=quantity, storage=storage)
-            + (calculate_drink_price(drink, drink_quantity) if drink else 0)
-            + (calculate_sauce_price(sauce, 1) if sauce else 0)
+            (calculate_price(pizza, size_key, quantity=quantity, storage=storage) if pizza and quantity > 0 else 0)
+            + (calculate_drink_price(drink, drink_quantity) if drink and drink_quantity > 0 else 0)
+            + (calculate_sauce_price(sauce, sauce_quantity) if sauce and sauce_quantity > 0 else 0)
         )
-        extras = [x for x in [f"{drink} x{drink_quantity}" if drink else "", sauce] if x]
-        order_label = f"{pizza} + {', '.join(extras)}" if extras else pizza
+        parts = []
+        if pizza and quantity > 0:
+            parts.append(f"{pizza} x{quantity}")
+        if drink and drink_quantity > 0:
+            parts.append(f"{drink} x{drink_quantity}")
+        if sauce and sauce_quantity > 0:
+            parts.append(f"{sauce} x{sauce_quantity}")
+        order_label = " + ".join(parts)
         order_id = storage.create_order(
             chat_id=chat_id,
             customer_name=customer_name,
             pizza=order_label,
-            size=size_label,
-            quantity=quantity,
+            size=size_label if (pizza and quantity > 0) else "-",
+            quantity=quantity or 1,
             address=address,
             latitude=latitude,
             longitude=longitude,
@@ -110,19 +121,25 @@ class handler(BaseHTTPRequestHandler):
             if latitude is not None and longitude is not None:
                 maps_url = f"https://maps.google.com/?q={latitude},{longitude}"
                 loc_line = f'\n🗺 <a href="{maps_url}">Xaritada ochish</a>'
-            drink_line = (
-                f"\n🥤 Ichimlik: <b>{html.escape(drink)}</b> x{drink_quantity}"
-                if drink
+            pizza_line = (
+                f"🍕 Pitsa: <b>{html.escape(pizza)}</b> x{quantity} ({html.escape(size_label)})\n"
+                if (pizza and quantity > 0)
                 else ""
             )
-            sauce_line = f"\n🥣 Sous: <b>{html.escape(sauce)}</b>" if sauce else ""
+            drink_line = (
+                f"🥤 Ichimlik: <b>{html.escape(drink)}</b> x{drink_quantity}\n"
+                if (drink and drink_quantity > 0)
+                else ""
+            )
+            sauce_line = (
+                f"🥣 Sous: <b>{html.escape(sauce)}</b> x{sauce_quantity}\n"
+                if (sauce and sauce_quantity > 0)
+                else ""
+            )
 
             summary = (
                 f"✅ <b>Buyurtma #{order_id} qabul qilindi!</b>\n\n"
-                f"🍕 Pitsa: <b>{html.escape(pizza)}</b> x{quantity}\n"
-                f"📏 O'lcham: <b>{html.escape(size_label)}</b>"
-                f"{drink_line}"
-                f"{sauce_line}\n"
+                f"{pizza_line}{drink_line}{sauce_line}"
                 f"📍 Manzil: <b>{html.escape(address)}</b>"
                 f"{loc_line}\n"
                 f"💰 Jami: <b>{total_price:,} so'm</b>"
@@ -141,10 +158,7 @@ class handler(BaseHTTPRequestHandler):
                         admin_id,
                         f"🆕 <b>Mini App buyurtma #{order_id}</b>\n"
                         f"👤 Mijoz: <b>{html.escape(customer_name or str(chat_id))}</b>\n\n"
-                        f"🍕 Pitsa: <b>{html.escape(pizza)}</b> x{quantity}\n"
-                        f"📏 O'lcham: <b>{html.escape(size_label)}</b>"
-                        f"{drink_line}"
-                        f"{sauce_line}\n"
+                        f"{pizza_line}{drink_line}{sauce_line}"
                         f"📍 Manzil: <b>{html.escape(address)}</b>"
                         f"{loc_line}\n"
                         f"💰 Jami: <b>{total_price:,} so'm</b>",

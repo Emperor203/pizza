@@ -504,31 +504,48 @@
     </section>
 
     <section id="tab-order" class="panel">
-      <form id="orderForm" class="form-card">
-        <div>
-          <label>Pitsani tanlang</label>
-          <div id="pizzaStrip" class="pizza-strip"></div>
-        </div>
-        <div>
-          <label>O'lcham</label>
-          <div id="sizePills" class="size-pills"></div>
-        </div>
-        <div>
-          <label>Soni</label>
-          <div class="qty-row">
-            <button type="button" class="qty-btn" id="qtyMinus">-</button>
-            <strong id="qtyVal">1</strong>
-            <button type="button" class="qty-btn" id="qtyPlus">+</button>
-          </div>
-        </div>
-        <div class="modal-grid-2">
-          <div>
-            <label for="orderDrink">Ichimlik (ixtiyoriy)</label>
-            <select id="orderDrink"></select>
+      <div id="emptyCartBox" class="form-card" style="text-align:center;padding:28px 16px;">
+        <div style="font-family:'Fraunces',Georgia,serif;font-size:20px;font-weight:600;">Buyurtma savati bo'sh</div>
+        <p style="font-size:13px;color:var(--muted);line-height:1.5;">Menyudan yoqtirgan pitsa, ichimlik yoki sousni tanlang.</p>
+        <button type="button" class="btn" id="goMenuBtn" style="margin:4px auto 0;padding:11px 18px;">Menyudan tanlash</button>
+      </div>
+      <form id="orderForm" class="form-card" style="display:none;">
+        <div id="pizzaOrderSection" style="display:none;gap:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong id="selectedPizzaTitle" style="font-family:'Fraunces',Georgia,serif;font-size:18px;"></strong>
+            <div class="qty-row" style="gap:10px;">
+              <button type="button" class="qty-btn" id="qtyMinus">-</button>
+              <strong id="qtyVal">1</strong>
+              <button type="button" class="qty-btn" id="qtyPlus">+</button>
+            </div>
           </div>
           <div>
-            <label for="orderSauce">Sous (ixtiyoriy)</label>
-            <select id="orderSauce"></select>
+            <label>O'lcham</label>
+            <div id="sizePills" class="size-pills"></div>
+          </div>
+        </div>
+        <div style="display:grid;gap:10px;">
+          <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end;">
+            <div>
+              <label for="orderDrink">Ichimlik</label>
+              <select id="orderDrink"></select>
+            </div>
+            <div class="qty-row" style="gap:8px;">
+              <button type="button" class="qty-btn" id="drinkMinus">-</button>
+              <strong id="drinkQtyVal" style="min-width:16px;text-align:center;">0</strong>
+              <button type="button" class="qty-btn" id="drinkPlus">+</button>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end;">
+            <div>
+              <label for="orderSauce">Sous</label>
+              <select id="orderSauce"></select>
+            </div>
+            <div class="qty-row" style="gap:8px;">
+              <button type="button" class="qty-btn" id="sauceMinus">-</button>
+              <strong id="sauceQtyVal" style="min-width:16px;text-align:center;">0</strong>
+              <button type="button" class="qty-btn" id="saucePlus">+</button>
+            </div>
           </div>
         </div>
         <div>
@@ -619,7 +636,9 @@
     let selectedSize = 'medium';
     let selectedDrink = '';
     let selectedSauce = '';
-    let quantity = 1;
+    let quantity = 0;
+    let drinkQty = 0;
+    let sauceQty = 0;
     let modalPizza = null;
     let userLat = null;
     let userLon = null;
@@ -666,12 +685,28 @@
       return Number(num || 0).toLocaleString('ru-RU') + " so'm";
     }
 
+    document.getElementById('goMenuBtn').addEventListener('click', () => switchTab('menu'));
+
+    function syncOrderView() {
+      const hasPizza = Boolean(selectedPizza && quantity > 0);
+      const hasAny = hasPizza || (selectedDrink && drinkQty > 0) || (selectedSauce && sauceQty > 0);
+      document.getElementById('emptyCartBox').style.display = hasAny ? 'none' : 'grid';
+      document.getElementById('orderForm').style.display = hasAny ? 'grid' : 'none';
+      const pSec = document.getElementById('pizzaOrderSection');
+      pSec.style.display = hasPizza ? 'grid' : 'none';
+      if (hasPizza) {
+        document.getElementById('selectedPizzaTitle').textContent = selectedPizza;
+      }
+      document.getElementById('qtyVal').textContent = quantity;
+      document.getElementById('drinkQtyVal').textContent = drinkQty;
+      document.getElementById('sauceQtyVal').textContent = sauceQty;
+    }
+
     function selectPizza(name, goOrder = false) {
       selectedPizza = name;
-      document.querySelectorAll('.strip-item').forEach(el => {
-        el.classList.toggle('active', el.dataset.name === name);
-      });
+      if (quantity === 0) quantity = 1;
       renderSizePills();
+      syncOrderView();
       updateTotal();
       if (goOrder) switchTab('order');
     }
@@ -697,11 +732,11 @@
 
     function updateTotal() {
       const item = menuData.find(p => p.name === selectedPizza);
-      const unit = item ? (item.prices[selectedSize] || 0) : 0;
+      const unit = (item && quantity > 0) ? (item.prices[selectedSize] || 0) : 0;
       const drinkItem = drinksData.find(d => d.name === selectedDrink);
-      const drinkPrice = drinkItem ? (drinkItem.price || 0) : 0;
+      const drinkPrice = (drinkItem && drinkQty > 0) ? (drinkItem.price || 0) * drinkQty : 0;
       const sauceItem = saucesData.find(s => s.name === selectedSauce);
-      const saucePrice = sauceItem ? (sauceItem.price || 0) : 0;
+      const saucePrice = (sauceItem && sauceQty > 0) ? (sauceItem.price || 0) * sauceQty : 0;
       document.getElementById('orderTotal').textContent = formatPrice(unit * quantity + drinkPrice + saucePrice);
     }
 
@@ -790,14 +825,18 @@
     });
     document.getElementById('modalDrink').addEventListener('change', (e) => {
       selectedDrink = e.target.value;
+      drinkQty = selectedDrink ? Math.max(1, drinkQty) : 0;
       document.getElementById('orderDrink').value = selectedDrink;
       updateModalButton();
+      syncOrderView();
       updateTotal();
     });
     document.getElementById('modalSauce').addEventListener('change', (e) => {
       selectedSauce = e.target.value;
+      sauceQty = selectedSauce ? Math.max(1, sauceQty) : 0;
       document.getElementById('orderSauce').value = selectedSauce;
       updateModalButton();
+      syncOrderView();
       updateTotal();
     });
     document.getElementById('modalOrderBtn').addEventListener('click', () => {
@@ -807,13 +846,17 @@
         selectPizza(modalPizza.name, true);
       } else if (modalDrinkItem) {
         selectedDrink = modalDrinkItem.name;
+        drinkQty = Math.max(1, drinkQty);
         document.getElementById('orderDrink').value = selectedDrink;
+        syncOrderView();
         updateTotal();
         switchTab('order');
         modalDrinkItem = null;
       } else if (modalSauceItem) {
         selectedSauce = modalSauceItem.name;
+        sauceQty = Math.max(1, sauceQty);
         document.getElementById('orderSauce').value = selectedSauce;
+        syncOrderView();
         updateTotal();
         switchTab('order');
         modalSauceItem = null;
@@ -827,15 +870,11 @@
       menuData = data.menu || [];
       drinksData = data.drinks || [];
       saucesData = data.sauces || [];
-      if (menuData.length > 0 && !selectedPizza) {
-        selectedPizza = menuData[0].name;
-      }
 
       const heroSlot = document.getElementById('heroSlot');
       const menuList = document.getElementById('menuList');
       const drinksList = document.getElementById('drinksList');
       const saucesList = document.getElementById('saucesList');
-      const strip = document.getElementById('pizzaStrip');
       const drinkSelect = document.getElementById('orderDrink');
       const sauceSelect = document.getElementById('orderSauce');
       const modalDrink = document.getElementById('modalDrink');
@@ -844,7 +883,6 @@
       menuList.innerHTML = '';
       drinksList.innerHTML = '';
       saucesList.innerHTML = '';
-      strip.innerHTML = '';
       drinkSelect.innerHTML = '<option value="">Ichimliksiz</option>';
       modalDrink.innerHTML = '<option value="">Ichimliksiz</option>';
       sauceSelect.innerHTML = '<option value="">Soussiz</option>';
@@ -892,14 +930,6 @@
           selectPizza(item.name, true);
         });
         menuList.appendChild(row);
-
-        const stripBtn = document.createElement('button');
-        stripBtn.type = 'button';
-        stripBtn.className = `strip-item${item.name === selectedPizza ? ' active' : ''}`;
-        stripBtn.dataset.name = item.name;
-        stripBtn.innerHTML = `<img src="${item.image || '/images/margherita.jpg'}" alt="${item.name}" /><span>${item.name}</span>`;
-        stripBtn.addEventListener('click', () => selectPizza(item.name, false));
-        strip.appendChild(stripBtn);
       });
 
       drinksData.forEach(drink => {
@@ -929,7 +959,9 @@
         dRow.querySelector('button').addEventListener('click', (e) => {
           e.stopPropagation();
           selectedDrink = drink.name;
+          drinkQty = Math.max(1, drinkQty);
           drinkSelect.value = drink.name;
+          syncOrderView();
           updateTotal();
           switchTab('order');
         });
@@ -963,7 +995,9 @@
         sRow.querySelector('button').addEventListener('click', (e) => {
           e.stopPropagation();
           selectedSauce = sauce.name;
+          sauceQty = Math.max(1, sauceQty);
           sauceSelect.value = sauce.name;
+          syncOrderView();
           updateTotal();
           switchTab('order');
         });
@@ -971,26 +1005,62 @@
       });
 
       renderSizePills();
+      syncOrderView();
       updateTotal();
     }
 
     document.getElementById('orderDrink').addEventListener('change', (e) => {
       selectedDrink = e.target.value;
+      drinkQty = selectedDrink ? Math.max(1, drinkQty) : 0;
+      syncOrderView();
       updateTotal();
     });
     document.getElementById('orderSauce').addEventListener('change', (e) => {
       selectedSauce = e.target.value;
+      sauceQty = selectedSauce ? Math.max(1, sauceQty) : 0;
+      syncOrderView();
       updateTotal();
     });
 
     document.getElementById('qtyMinus').addEventListener('click', () => {
-      if (quantity > 1) quantity--;
-      document.getElementById('qtyVal').textContent = quantity;
+      if (quantity > 0) quantity--;
+      if (quantity === 0) selectedPizza = '';
+      syncOrderView();
       updateTotal();
     });
     document.getElementById('qtyPlus').addEventListener('click', () => {
-      quantity++;
-      document.getElementById('qtyVal').textContent = quantity;
+      if (selectedPizza) quantity++;
+      syncOrderView();
+      updateTotal();
+    });
+    document.getElementById('drinkMinus').addEventListener('click', () => {
+      if (drinkQty > 0) drinkQty--;
+      if (drinkQty === 0) { selectedDrink = ''; document.getElementById('orderDrink').value = ''; }
+      syncOrderView();
+      updateTotal();
+    });
+    document.getElementById('drinkPlus').addEventListener('click', () => {
+      if (!selectedDrink && drinksData.length > 0) {
+        selectedDrink = drinksData[0].name;
+        document.getElementById('orderDrink').value = selectedDrink;
+      }
+      if (selectedDrink) drinkQty++;
+      syncOrderView();
+      updateTotal();
+    });
+    document.getElementById('sauceMinus').addEventListener('click', () => {
+      if (sauceQty > 0) sauceQty--;
+      if (sauceQty === 0) { selectedSauce = ''; document.getElementById('orderSauce').value = ''; }
+      syncOrderView();
+      updateTotal();
+    });
+    document.getElementById('saucePlus').addEventListener('click', () => {
+      if (!selectedSauce && saucesData.length > 0) {
+        selectedSauce = saucesData[0].name;
+        document.getElementById('orderSauce').value = selectedSauce;
+      }
+      if (selectedSauce) sauceQty++;
+      syncOrderView();
       updateTotal();
     });
 
@@ -1019,7 +1089,9 @@
             size: selectedSize,
             quantity,
             drink: selectedDrink,
+            drink_quantity: drinkQty,
             sauce: selectedSauce,
+            sauce_quantity: sauceQty,
             customer_name: document.getElementById('orderName').value.trim(),
             address: addr,
             latitude: userLat,
