@@ -4,6 +4,7 @@ import os
 import sys
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
+from typing import Any
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
@@ -15,6 +16,18 @@ logger = logging.getLogger(__name__)
 load_env(ROOT_DIR / ".env")
 
 _BOT_INSTANCE: PizzaBot | None = None
+_SEEN_UPDATES: list[int] = []
+
+
+def _is_duplicate_update(update_id: Any) -> bool:
+    if not isinstance(update_id, int):
+        return False
+    if update_id in _SEEN_UPDATES:
+        return True
+    _SEEN_UPDATES.append(update_id)
+    if len(_SEEN_UPDATES) > 200:
+        del _SEEN_UPDATES[:100]
+    return False
 
 
 def get_bot() -> PizzaBot:
@@ -67,7 +80,8 @@ class handler(BaseHTTPRequestHandler):
             return
 
         try:
-            get_bot().handle_update(update)
+            if not _is_duplicate_update(update.get("update_id")):
+                get_bot().handle_update(update)
         except Exception as exc:
             logger.exception("Error handling Telegram update: %s", exc)
 

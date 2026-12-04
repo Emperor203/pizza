@@ -12,8 +12,8 @@ from storage import Storage
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_GEMINI_MODEL = "gemini-3.1-flash-lite"
-FALLBACK_GEMINI_MODEL = "gemini-3.5-flash-lite"
+DEFAULT_GEMINI_MODEL = "gemini-3.6-flash"
+FALLBACK_GEMINI_MODEL = "gemini-3.1-flash-lite"
 ORDER_TAG_RE = re.compile(r"\[\[ORDER:(\{.*?\})\]\]", re.DOTALL)
 
 
@@ -65,7 +65,7 @@ class GeminiAssistant:
             "contents": contents,
             "generationConfig": {
                 "temperature": 0.6,
-                "maxOutputTokens": 300,
+                "maxOutputTokens": 220,
             },
         }
         data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -75,7 +75,7 @@ class GeminiAssistant:
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=18) as resp:
+        with urllib.request.urlopen(req, timeout=7) as resp:
             body = json.loads(resp.read().decode("utf-8"))
 
         candidates = body.get("candidates") or []

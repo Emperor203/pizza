@@ -590,7 +590,6 @@ class PizzaBot:
         latitude: float | None = None,
         longitude: float | None = None,
     ) -> None:
-        self.api.send_chat_action(chat_id, "typing")
         thinking_msg_id: int | None = None
         try:
             sent_thinking = self.api.send_message(
