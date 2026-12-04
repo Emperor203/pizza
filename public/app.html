@@ -182,44 +182,55 @@
       margin-bottom: 10px;
     }
 
-    /* Editorial Compact Menu List */
-    .menu-list { display: grid; gap: 10px; }
-    .pizza-row {
+    /* Editorial 2-Column Photo Menu Grid */
+    .menu-list {
       display: grid;
-      grid-template-columns: 92px 1fr;
-      gap: 12px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    @media (max-width: 340px) {
+      .menu-list { grid-template-columns: 1fr; }
+    }
+    .pizza-row {
+      display: flex;
+      flex-direction: column;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 10px;
-      align-items: center;
+      overflow: hidden;
     }
     .pizza-thumb {
-      width: 92px;
-      height: 92px;
-      border-radius: 10px;
+      width: 100%;
+      aspect-ratio: 4 / 3;
       object-fit: cover;
       display: block;
       background: var(--bg-elevated);
     }
-    .pizza-info { min-width: 0; }
+    .pizza-info {
+      min-width: 0;
+      padding: 10px 11px 11px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      justify-content: space-between;
+    }
     .pizza-head {
       display: flex;
       justify-content: space-between;
       align-items: baseline;
-      gap: 8px;
+      gap: 6px;
       margin-bottom: 4px;
     }
     .pizza-title {
       font-family: "Fraunces", Georgia, serif;
-      font-size: 17px;
+      font-size: 16px;
       font-weight: 600;
       letter-spacing: -0.01em;
     }
     .pizza-desc {
-      font-size: 12px;
+      font-size: 11px;
       color: var(--muted);
-      line-height: 1.4;
+      line-height: 1.38;
       margin-bottom: 10px;
       display: -webkit-box;
       -webkit-line-clamp: 2;
@@ -230,10 +241,11 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
+      margin-top: auto;
     }
     .price-tag {
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
       color: var(--text);
@@ -855,7 +867,7 @@
         dRow.className = 'drink-row';
         dRow.innerHTML = `
           <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-            <img src="${drink.image || '/images/drinks/cola.jpg'}" alt="${drink.name}" style="width:52px;height:52px;border-radius:9px;object-fit:cover;flex-shrink:0;background:var(--bg-elevated);" />
+            <img src="${drink.image || '/images/drinks/cola.jpg'}" alt="${drink.name}" style="width:68px;height:68px;border-radius:10px;object-fit:cover;flex-shrink:0;background:var(--bg-elevated);" />
             <div style="min-width:0;">
               <div class="drink-name">${drink.name}</div>
               <div class="drink-desc">${drink.description}</div>
