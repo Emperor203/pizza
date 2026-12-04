@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+import time
 from pathlib import Path
 from typing import Any
 
@@ -28,16 +29,21 @@ class Storage:
         self.database_url = raw_url
         self.fallback_dir = fallback_dir or Path("/tmp/pizza_bot_data")
         self._schema_ready = False
+        self._conn = None
+        self._custom_pizzas_cache: tuple[float, list[dict[str, Any]]] | None = None
 
     @property
     def uses_postgres(self) -> bool:
         return bool(self.database_url and psycopg2 is not None)
 
     def _connect(self):
-        conn = psycopg2.connect(self.database_url)
+        if self._conn is not None and getattr(self._conn, "closed", 1) == 0:
+            return self._conn
+        conn = psycopg2.connect(self.database_url, connect_timeout=5)
         if not self._schema_ready:
             self._init_schema(conn)
             self._schema_ready = True
+        self._conn = conn
         return conn
 
     def _init_schema(self, conn) -> None:
@@ -221,6 +227,23 @@ class Storage:
         history[str(chat_id)] = items[-40:]
         self._write_json("chat_messages", history)
 
+    def append_chat_turn(self, chat_id: int, user_msg: str, model_msg: str) -> None:
+        if self.uses_postgres:
+            with self._connect() as conn, conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO chat_messages (chat_id, role, content) VALUES (%s, 'user', %s), (%s, 'model', %s)",
+                    (chat_id, user_msg, chat_id, model_msg),
+                )
+                conn.commit()
+            return
+
+        history = self._read_json("chat_messages", {})
+        items = history.get(str(chat_id), [])
+        items.append({"role": "user", "content": user_msg})
+        items.append({"role": "model", "content": model_msg})
+        history[str(chat_id)] = items[-40:]
+        self._write_json("chat_messages", history)
+
     def get_chat_history(self, chat_id: int, limit: int = 20) -> list[dict[str, str]]:
         if self.uses_postgres:
             with self._connect() as conn, conn.cursor(cursor_factory=RealDictCursor) as cur:
@@ -348,6 +371,10 @@ class Storage:
     # ---------- Custom Pizzas (Admin Panel) ----------
 
     def list_custom_pizzas(self) -> list[dict[str, Any]]:
+        if self._custom_pizzas_cache is not None:
+            ts, cached = self._custom_pizzas_cache
+            if time.monotonic() - ts < 30.0:
+                return cached
         if self.uses_postgres:
             with self._connect() as conn, conn.cursor(cursor_factory=RealDictCursor) as cur:
                 cur.execute(
@@ -357,7 +384,7 @@ class Storage:
                     ORDER BY created_at DESC
                     """
                 )
-                return [
+                rows = [
                     {
                         "id": r["id"],
                         "name": r["name"],
@@ -373,6 +400,8 @@ class Storage:
                     }
                     for r in cur.fetchall()
                 ]
+                self._custom_pizzas_cache = (time.monotonic(), rows)
+                return rows
 
         items = self._read_json("custom_pizzas", [])
         return [item for item in items if isinstance(item, dict)]
@@ -387,6 +416,7 @@ class Storage:
         price_large: int,
         image: str = "/images/margherita.jpg",
     ) -> dict[str, Any]:
+        self._custom_pizzas_cache = None
         clean_image = image.strip() or "/images/margherita.jpg"
         record = {
             "id": pizza_id,
@@ -436,6 +466,7 @@ class Storage:
         return record
 
     def delete_custom_pizza(self, pizza_id: str) -> bool:
+        self._custom_pizzas_cache = None
         if self.uses_postgres:
             with self._connect() as conn, conn.cursor() as cur:
                 cur.execute("DELETE FROM custom_pizzas WHERE id = %s", (pizza_id,))

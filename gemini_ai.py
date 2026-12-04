@@ -12,7 +12,8 @@ from storage import Storage
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+DEFAULT_GEMINI_MODEL = "gemini-3.1-flash-lite"
+FALLBACK_GEMINI_MODEL = "gemini-3.5-flash-lite"
 ORDER_TAG_RE = re.compile(r"\[\[ORDER:(\{.*?\})\]\]", re.DOTALL)
 
 
@@ -51,17 +52,20 @@ class GeminiAssistant:
             f"{menu_text}"
         )
 
-    def _call_gemini(self, contents: list[dict[str, Any]], system_instruction: str) -> str:
+    def _call_gemini(
+        self, contents: list[dict[str, Any]], system_instruction: str, model: str | None = None
+    ) -> str:
+        target_model = model or self.model
         url = (
             f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{self.model}:generateContent?key={self.api_key}"
+            f"{target_model}:generateContent?key={self.api_key}"
         )
         payload = {
             "system_instruction": {"parts": [{"text": system_instruction}]},
             "contents": contents,
             "generationConfig": {
-                "temperature": 0.7,
-                "maxOutputTokens": 600,
+                "temperature": 0.6,
+                "maxOutputTokens": 300,
             },
         }
         data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -71,7 +75,7 @@ class GeminiAssistant:
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=25) as resp:
+        with urllib.request.urlopen(req, timeout=18) as resp:
             body = json.loads(resp.read().decode("utf-8"))
 
         candidates = body.get("candidates") or []
@@ -95,33 +99,34 @@ class GeminiAssistant:
                 None,
             )
 
-        history = self.storage.get_chat_history(chat_id, limit=20)
+        history = self.storage.get_chat_history(chat_id, limit=10)
         contents: list[dict[str, Any]] = []
         for item in history:
             role = "model" if item.get("role") == "model" else "user"
             contents.append({"role": role, "parts": [{"text": item.get("content", "")}]})
         contents.append({"role": "user", "parts": [{"text": clean_msg}]})
 
-        last_err: Exception | None = None
+        sys_prompt = self._build_system_instruction(user_name)
         reply = ""
-        for attempt in range(2):
+        models_to_try = [self.model]
+        if FALLBACK_GEMINI_MODEL != self.model:
+            models_to_try.append(FALLBACK_GEMINI_MODEL)
+
+        for idx, model_name in enumerate(models_to_try):
             try:
-                reply = self._call_gemini(contents, self._build_system_instruction(user_name))
-                last_err = None
+                reply = self._call_gemini(contents, sys_prompt, model=model_name)
                 break
             except urllib.error.HTTPError as exc:
                 err_body = exc.read().decode("utf-8", errors="ignore")
-                logger.error("Gemini HTTP error %s: %s", exc.code, err_body)
-                last_err = exc
-                if exc.code in (429, 503) and attempt == 0:
-                    time.sleep(1.2)
+                logger.error("Gemini HTTP error %s (%s): %s", exc.code, model_name, err_body)
+                if exc.code in (429, 503) and idx + 1 < len(models_to_try):
                     continue
                 return "AI bilan bog'lanishda xatolik yuz berdi. Keyinroq urinib ko'ring.", None
             except Exception as exc:
-                logger.error("Gemini error: %s", exc)
+                logger.error("Gemini error (%s): %s", model_name, exc)
+                if idx + 1 < len(models_to_try):
+                    continue
                 return "AI javob bera olmadi. Keyinroq urinib ko'ring.", None
-        if last_err is not None:
-            return "AI bilan bog'lanishda xatolik yuz berdi. Keyinroq urinib ko'ring.", None
 
         order_data: dict[str, Any] | None = None
         match = ORDER_TAG_RE.search(reply)
@@ -134,8 +139,7 @@ class GeminiAssistant:
                 logger.warning("Failed to parse AI order tag: %s", exc)
             reply = ORDER_TAG_RE.sub("", reply).strip()
 
-        self.storage.append_chat_message(chat_id, "user", clean_msg)
-        self.storage.append_chat_message(chat_id, "model", reply)
+        self.storage.append_chat_turn(chat_id, clean_msg, reply)
         return reply, order_data
 
     def ask(self, chat_id: int, user_message: str, user_name: str = "") -> str:
