@@ -30,7 +30,7 @@
       padding: 20px 16px 48px;
       -webkit-font-smoothing: antialiased;
     }
-    .container { max-width: 640px; margin: 0 auto; display: grid; gap: 18px; }
+    .container { max-width: 680px; margin: 0 auto; display: grid; gap: 16px; }
     header {
       display: flex;
       align-items: flex-end;
@@ -62,6 +62,30 @@
       padding: 8px 12px;
       border-radius: 9px;
     }
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      background: var(--surface);
+      padding: 4px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 10px 8px;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active { background: var(--accent); color: var(--accent-text); }
+    .panel { display: none; gap: 16px; }
+    .panel.active { display: grid; }
+
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -69,6 +93,12 @@
       padding: 16px;
       display: grid;
       gap: 12px;
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
     }
     .card-title {
       font-family: "Fraunces", Georgia, serif;
@@ -100,7 +130,7 @@
       border: none;
       background: var(--accent);
       color: var(--accent-text);
-      padding: 11px 16px;
+      padding: 10px 14px;
       border-radius: 10px;
       font-family: inherit;
       font-size: 13px;
@@ -108,6 +138,13 @@
       cursor: pointer;
     }
     .btn:hover { background: var(--accent-hover); }
+    .btn-secondary {
+      background: var(--bg-elevated);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 7px 11px;
+      font-size: 12px;
+    }
     .btn-danger {
       background: rgba(201, 59, 43, 0.16);
       color: #f07b6e;
@@ -115,10 +152,38 @@
       padding: 7px 11px;
       font-size: 12px;
     }
-    .btn-danger:hover { background: rgba(201, 59, 43, 0.28); }
     .status { font-size: 13px; padding: 10px 12px; border-radius: 10px; display: none; font-weight: 600; }
     .status.ok { display: block; background: var(--basil-bg); color: var(--basil); }
     .status.err { display: block; background: rgba(201, 59, 43, 0.14); color: #e56b5d; }
+
+    .order-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: grid;
+      gap: 8px;
+    }
+    .order-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .order-id { font-weight: 700; font-size: 14px; }
+    .order-price { font-weight: 700; font-size: 14px; color: var(--accent); font-variant-numeric: tabular-nums; }
+    .order-meta { font-size: 12px; color: var(--muted); line-height: 1.45; }
+    .order-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding-top: 6px;
+      border-top: 1px solid var(--border);
+    }
+    .order-bottom select { width: auto; padding: 6px 10px; font-size: 12px; }
+    .map-link { font-size: 12px; color: #7db4ff; text-decoration: none; font-weight: 600; }
+
     .pizza-item {
       display: flex;
       align-items: center;
@@ -154,69 +219,176 @@
       <a class="link-btn" href="/app">Mini App &rarr;</a>
     </header>
 
-    <form id="addPizzaForm" class="card">
-      <div class="card-title">Yangi pitsa qo'shish</div>
-      <div>
-        <label for="adminPin">Admin PIN (sukut bo'yicha: admin123)</label>
-        <input id="adminPin" type="password" placeholder="Admin PIN" required />
-      </div>
-      <div>
-        <label for="pizzaName">Pitsa nomi</label>
-        <input id="pizzaName" type="text" placeholder="Masalan: Diavola" required />
-      </div>
-      <div>
-        <label for="pizzaDesc">Tarkibi / tavsifi</label>
-        <textarea id="pizzaDesc" rows="2" placeholder="Masalan: Achchiq salyami, motsarella, tomat sousi, chili" required></textarea>
-      </div>
-      <div class="grid-3">
-        <div>
-          <label for="priceSmall">25 sm (so'm)</label>
-          <input id="priceSmall" type="number" value="65000" min="1000" required />
-        </div>
-        <div>
-          <label for="priceMedium">30 sm (so'm)</label>
-          <input id="priceMedium" type="number" value="85000" min="1000" required />
-        </div>
-        <div>
-          <label for="priceLarge">35 sm (so'm)</label>
-          <input id="priceLarge" type="number" value="105000" min="1000" required />
-        </div>
-      </div>
-      <div class="grid-2">
-        <div>
-          <label for="imagePreset">Rasm tanlash</label>
-          <select id="imagePreset">
-            <option value="/images/margherita.jpg">Margarita</option>
-            <option value="/images/pepperoni.jpg">Pepperoni</option>
-            <option value="/images/four_cheese.jpg">To'rt pishloq</option>
-            <option value="/images/caesar.jpg">Sezar</option>
-            <option value="/images/meat.jpg">Go'shtli</option>
-            <option value="/images/bbq_chicken.jpg">BBQ Tovuqli</option>
-          </select>
-        </div>
-        <div>
-          <label for="pizzaImage">Yoki rasm URL</label>
-          <input id="pizzaImage" type="text" value="/images/margherita.jpg" />
-        </div>
-      </div>
-      <button type="submit" class="btn">Pitsa qo'shish</button>
-      <div id="formStatus" class="status"></div>
-    </form>
-
     <div class="card">
-      <div class="card-title">Hozirgi menyu</div>
-      <div id="pizzaList" style="display:grid;gap:8px;"></div>
+      <div class="card-head">
+        <label for="adminPin" style="margin:0;">Admin PIN (sukut bo'yicha: admin123)</label>
+        <button type="button" class="btn btn-secondary" id="unlockBtn">Kirish / Yangilash</button>
+      </div>
+      <input id="adminPin" type="password" placeholder="Admin PIN" />
     </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="orders">Buyurtmalar</button>
+      <button class="tab-btn" data-tab="menu">Menyu / Pitsa qo'shish</button>
+    </div>
+
+    <section id="tab-orders" class="panel active">
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">Kelgan buyurtmalar</div>
+          <button type="button" class="btn btn-secondary" id="refreshOrdersBtn">Yangilash</button>
+        </div>
+        <div id="ordersStatus" class="status"></div>
+        <div id="ordersList" style="display:grid;gap:10px;"></div>
+      </div>
+    </section>
+
+    <section id="tab-menu" class="panel">
+      <form id="addPizzaForm" class="card">
+        <div class="card-title">Yangi pitsa qo'shish</div>
+        <div>
+          <label for="pizzaName">Pitsa nomi</label>
+          <input id="pizzaName" type="text" placeholder="Masalan: Diavola" required />
+        </div>
+        <div>
+          <label for="pizzaDesc">Tarkibi / tavsifi</label>
+          <textarea id="pizzaDesc" rows="2" placeholder="Masalan: Achchiq salyami, motsarella, tomat sousi, chili" required></textarea>
+        </div>
+        <div class="grid-3">
+          <div>
+            <label for="priceSmall">25 sm (so'm)</label>
+            <input id="priceSmall" type="number" value="65000" min="1000" required />
+          </div>
+          <div>
+            <label for="priceMedium">30 sm (so'm)</label>
+            <input id="priceMedium" type="number" value="85000" min="1000" required />
+          </div>
+          <div>
+            <label for="priceLarge">35 sm (so'm)</label>
+            <input id="priceLarge" type="number" value="105000" min="1000" required />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label for="imagePreset">Rasm tanlash</label>
+            <select id="imagePreset">
+              <option value="/images/margherita.jpg">Margarita</option>
+              <option value="/images/pepperoni.jpg">Pepperoni</option>
+              <option value="/images/four_cheese.jpg">To'rt pishloq</option>
+              <option value="/images/caesar.jpg">Sezar</option>
+              <option value="/images/meat.jpg">Go'shtli</option>
+              <option value="/images/bbq_chicken.jpg">BBQ Tovuqli</option>
+            </select>
+          </div>
+          <div>
+            <label for="pizzaImage">Yoki rasm URL</label>
+            <input id="pizzaImage" type="text" value="/images/margherita.jpg" />
+          </div>
+        </div>
+        <button type="submit" class="btn">Pitsa qo'shish</button>
+        <div id="formStatus" class="status"></div>
+      </form>
+
+      <div class="card">
+        <div class="card-title">Hozirgi menyu</div>
+        <div id="pizzaList" style="display:grid;gap:8px;"></div>
+      </div>
+    </section>
   </div>
 
   <script>
     const pinInput = document.getElementById('adminPin');
-    const savedPin = sessionStorage.getItem('pizza_admin_pin');
-    if (savedPin) pinInput.value = savedPin;
+    const savedPin = sessionStorage.getItem('pizza_admin_pin') || 'admin123';
+    pinInput.value = savedPin;
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === btn.dataset.tab));
+        document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === `tab-${btn.dataset.tab}`));
+      });
+    });
 
     document.getElementById('imagePreset').addEventListener('change', (e) => {
       document.getElementById('pizzaImage').value = e.target.value;
     });
+
+    const STATUS_LABELS = {
+      new: 'Yangi',
+      cooking: 'Tayyorlanmoqda',
+      delivering: 'Yetkazilmoqda',
+      done: 'Yetkazildi',
+      cancelled: 'Bekor qilindi',
+    };
+
+    async function loadOrders() {
+      const pin = pinInput.value.trim();
+      sessionStorage.setItem('pizza_admin_pin', pin);
+      const statusEl = document.getElementById('ordersStatus');
+      const list = document.getElementById('ordersList');
+      statusEl.className = 'status';
+
+      if (!pin) {
+        statusEl.textContent = 'Buyurtmalarni ko‘rish uchun Admin PIN kiriting.';
+        statusEl.className = 'status err';
+        return;
+      }
+
+      const res = await fetch('/api/admin/orders', {
+        headers: { 'X-Admin-Pin': pin },
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        statusEl.textContent = data.error || 'Xatolik';
+        statusEl.className = 'status err';
+        list.innerHTML = '';
+        return;
+      }
+
+      const orders = data.orders || [];
+      if (orders.length === 0) {
+        list.innerHTML = '<div style="font-size:13px;color:var(--muted);">Hozircha buyurtmalar yo‘q.</div>';
+        return;
+      }
+
+      list.innerHTML = '';
+      orders.forEach(o => {
+        const card = document.createElement('div');
+        card.className = 'order-card';
+        const hasGps = o.latitude !== null && o.latitude !== undefined && o.longitude !== null && o.longitude !== undefined;
+        const mapHtml = hasGps
+          ? `<a class="map-link" href="https://maps.google.com/?q=${o.latitude},${o.longitude}" target="_blank">📍 Xaritada ochish</a>`
+          : '<span></span>';
+        const timeText = o.created_at ? new Date(o.created_at).toLocaleString('ru-RU') : '';
+        card.innerHTML = `
+          <div class="order-top">
+            <span class="order-id">#${o.id} · ${o.customer_name || ('ID ' + o.chat_id)}</span>
+            <span class="order-price">${Number(o.total_price || 0).toLocaleString('ru-RU')} so'm</span>
+          </div>
+          <div class="order-meta">
+            <div><strong>Buyurtma:</strong> ${o.pizza} (${o.size})</div>
+            <div><strong>Manzil:</strong> ${o.address || '-'}</div>
+            ${timeText ? `<div><strong>Vaqt:</strong> ${timeText}</div>` : ''}
+          </div>
+          <div class="order-bottom">
+            ${mapHtml}
+            <select data-order-id="${o.id}">
+              ${Object.entries(STATUS_LABELS).map(([k, v]) => `<option value="${k}" ${o.status === k ? 'selected' : ''}>${v}</option>`).join('')}
+            </select>
+          </div>
+        `;
+        card.querySelector('select').addEventListener('change', async (e) => {
+          await fetch('/api/admin/orders', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Admin-Pin': pinInput.value.trim(),
+            },
+            body: JSON.stringify({ order_id: o.id, status: e.target.value }),
+          });
+        });
+        list.appendChild(card);
+      });
+    }
 
     async function loadPizzas() {
       const res = await fetch('/api/admin/pizzas');
@@ -289,7 +461,12 @@
       }
     });
 
+    document.getElementById('unlockBtn').addEventListener('click', loadOrders);
+    document.getElementById('refreshOrdersBtn').addEventListener('click', loadOrders);
+
+    loadOrders();
     loadPizzas();
+    setInterval(loadOrders, 10000);
   </script>
 </body>
 </html>

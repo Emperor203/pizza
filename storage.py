@@ -368,6 +368,49 @@ class Storage:
         user_orders = [o for o in orders if o.get("chat_id") == chat_id]
         return list(reversed(user_orders[-limit:]))
 
+    def list_all_orders(self, limit: int = 50) -> list[dict[str, Any]]:
+        if self.uses_postgres:
+            with self._connect() as conn, conn.cursor(cursor_factory=RealDictCursor) as cur:
+                cur.execute(
+                    """
+                    SELECT id, chat_id, customer_name, pizza, size, quantity,
+                           address, latitude, longitude, total_price, status, created_at
+                    FROM orders
+                    ORDER BY id DESC
+                    LIMIT %s
+                    """,
+                    (limit,),
+                )
+                rows = []
+                for r in cur.fetchall():
+                    item = dict(r)
+                    if item.get("created_at"):
+                        item["created_at"] = item["created_at"].isoformat()
+                    rows.append(item)
+                return rows
+
+        orders = self._read_json("orders", [])
+        return list(reversed(orders[-limit:]))
+
+    def update_order_status(self, order_id: int, status: str) -> bool:
+        if self.uses_postgres:
+            with self._connect() as conn, conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE orders SET status = %s WHERE id = %s",
+                    (status, order_id),
+                )
+                updated = cur.rowcount > 0
+                conn.commit()
+                return updated
+
+        orders = self._read_json("orders", [])
+        for o in orders:
+            if o.get("id") == order_id:
+                o["status"] = status
+                self._write_json("orders", orders)
+                return True
+        return False
+
     # ---------- Custom Pizzas (Admin Panel) ----------
 
     def list_custom_pizzas(self) -> list[dict[str, Any]]:

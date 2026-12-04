@@ -26,6 +26,10 @@
     {
       "source": "/api/admin/pizzas",
       "destination": "/api/admin_pizzas"
+    },
+    {
+      "source": "/api/admin/orders",
+      "destination": "/api/admin_orders"
     }
   ]
 }
