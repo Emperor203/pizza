@@ -377,19 +377,17 @@ class PizzaBot:
 
         if text and text.startswith("/start"):
             self.storage.set_state(chat_id, None)
-            user_record = self.storage.get_user(chat_id)
-            if not user_record or not user_record.get("name"):
-                self.storage.set_state(chat_id, {"step": "waiting_for_name"})
-                self.api.send_message(
-                    chat_id,
-                    f"{WELCOME_TEXT}\n\nIltimos, ismingizni kiriting:",
-                    reply_markup=remove_keyboard(),
-                )
-                return
+            full_name = " ".join(
+                part
+                for part in [from_user.get("first_name"), from_user.get("last_name")]
+                if part
+            ).strip()
+            display_name = full_name or (f"@{username}" if username else "Mehmon")
+            self.storage.save_user(chat_id, name=display_name, username=username)
 
             self.api.send_message(
                 chat_id,
-                f"Assalomu alaykum, <b>{html.escape(user_record['name'])}</b>! {BOT_NAME}ga xush kelibsiz! 🍕",
+                f"Assalomu alaykum, <b>{html.escape(display_name)}</b>! {BOT_NAME}ga xush kelibsiz! 🍕",
                 reply_markup=start_inline_keyboard(self.webapp_url),
             )
             return
