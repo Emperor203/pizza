@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="16" fill="#1C1916"/>
+  <rect x="1.5" y="1.5" width="61" height="61" rx="14.5" stroke="#312B25" stroke-width="1.5"/>
+  <!-- Wood-fired oven arch -->
+  <path d="M13 46V31C13 20.5 21.5 13 32 13C42.5 13 51 20.5 51 31V46" stroke="#C93B2B" stroke-width="3.2" stroke-linecap="round"/>
+  <line x1="10" y1="47" x2="54" y2="47" stroke="#E2A84B" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- Pizza slice -->
+  <path d="M32 22L44 43H20L32 22Z" fill="#C93B2B"/>
+  <!-- Crust -->
+  <path d="M19 42.5C23 45.2 41 45.2 45 42.5" stroke="#E2A84B" stroke-width="4" stroke-linecap="round"/>
+  <!-- Mozzarella & basil -->
+  <circle cx="32" cy="31" r="2.4" fill="#F5EFE6"/>
+  <circle cx="27.5" cy="38" r="2.2" fill="#F5EFE6"/>
+  <circle cx="36.5" cy="37.5" r="2.1" fill="#F5EFE6"/>
+  <path d="M32 34.5C34.2 32.8 36.4 33.4 36.2 35.5C34.2 36.2 32.5 35.8 32 34.5Z" fill="#3C8C54"/>
+</svg>
