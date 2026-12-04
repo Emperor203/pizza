@@ -130,6 +130,18 @@ class TelegramAPI:
             {"chat_id": chat_id, "latitude": latitude, "longitude": longitude},
         )
 
+    def send_chat_action(self, chat_id: int, action: str = "typing") -> None:
+        try:
+            self.call("sendChatAction", {"chat_id": chat_id, "action": action})
+        except Exception:
+            pass
+
+    def delete_message(self, chat_id: int, message_id: int) -> None:
+        try:
+            self.call("deleteMessage", {"chat_id": chat_id, "message_id": message_id})
+        except Exception:
+            pass
+
     def send_photo(
         self,
         chat_id: int,
@@ -452,9 +464,25 @@ class PizzaBot:
             elif text and not text.startswith("/"):
                 user_record = self.storage.get_user(chat_id)
                 user_name = user_record.get("name", "") if user_record else ""
-                ai_reply, order_data = self.assistant.ask_with_order(
-                    chat_id, text, user_name=user_name
-                )
+                self.api.send_chat_action(chat_id, "typing")
+                thinking_msg_id: int | None = None
+                try:
+                    sent_thinking = self.api.send_message(
+                        chat_id, "⏳ Javob tayyorlanmoqda..."
+                    )
+                    if isinstance(sent_thinking, dict):
+                        thinking_msg_id = sent_thinking.get("message_id")
+                except Exception:
+                    pass
+
+                try:
+                    ai_reply, order_data = self.assistant.ask_with_order(
+                        chat_id, text, user_name=user_name
+                    )
+                finally:
+                    if thinking_msg_id is not None:
+                        self.api.delete_message(chat_id, thinking_msg_id)
+
                 if order_data:
                     pizza = str(order_data.get("pizza") or "").strip()
                     size_key = str(order_data.get("size") or "medium").strip()
