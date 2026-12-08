@@ -285,6 +285,16 @@ def is_menu_request(text: str | None) -> bool:
     return is_pizza_trigger(text)
 
 
+def is_history_request(text: str | None) -> bool:
+    if not text:
+        return False
+    cleaned = re.sub(r"[^\w\s]", " ", text.lower()).strip()
+    return cleaned in {
+        "tarix", "buyurtmalarim", "buyurtmalar",
+        "история", "история покупок", "мои заказы", "заказы",
+    }
+
+
 def format_full_menu_html(storage: Storage) -> str:
     lines = ["🍕 <b>Pitsalar:</b>"]
     for item in get_all_pizzas(storage):
@@ -484,18 +494,30 @@ class PizzaBot:
             self.api.send_message(chat_id, "AI suhbat tarixi tozalandi 🧹")
             return
 
-        if text and text.startswith("/buyurtmalarim"):
-            orders = self.storage.get_user_orders(chat_id, limit=3)
+        if text and (text.startswith("/buyurtmalarim") or is_history_request(text)):
+            orders = self.storage.get_user_orders(chat_id, limit=5)
             if not orders:
-                self.api.send_message(chat_id, "Sizda hali buyurtmalar yo'q 🍕")
+                self.api.send_message(chat_id, "Sizda hali buyurtmalar tarixi bo'sh 🍕")
                 return
-            lines = ["🧾 <b>Oxirgi buyurtmalaringiz:</b>"]
+            status_map = {
+                "new": "Yangi",
+                "cooking": "Tayyorlanmoqda",
+                "delivering": "Yetkazilmoqda",
+                "done": "Yetkazildi",
+                "cancelled": "Bekor qilindi",
+            }
+            lines = ["🧾 <b>Buyurtmalar tarixi:</b>"]
             for o in orders:
+                st = status_map.get(str(o.get("status") or "new"), str(o.get("status") or "Yangi"))
                 lines.append(
                     f"• <b>#{o['id']}</b> — {html.escape(str(o['pizza']))} ({html.escape(str(o['size']))}) · "
-                    f"<b>{int(o.get('total_price') or 0):,} so'm</b>"
+                    f"<b>{int(o.get('total_price') or 0):,} so'm</b> [{st}]"
                 )
-            self.api.send_message(chat_id, "\n".join(lines))
+            self.api.send_message(
+                chat_id,
+                "\n".join(lines),
+                reply_markup=start_inline_keyboard(self.webapp_url),
+            )
             return
 
         if text and (text.startswith("/cancel") or text == "❌ Отменить заказ"):

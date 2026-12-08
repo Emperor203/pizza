@@ -92,7 +92,7 @@
 
     .tabs {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(3, 1fr);
       gap: 6px;
       margin-bottom: 16px;
       background: var(--surface);
@@ -494,7 +494,8 @@
 
     <div class="tabs">
       <button class="tab-btn active" data-tab="menu">Menyu</button>
-      <button class="tab-btn" data-tab="order">Buyurtma berish</button>
+      <button class="tab-btn" data-tab="order">Buyurtma</button>
+      <button class="tab-btn" data-tab="history">Tarix</button>
     </div>
 
     <section id="tab-menu" class="panel active">
@@ -574,6 +575,16 @@
         <button type="submit" class="btn" id="orderSubmitBtn" style="padding:13px 16px;font-size:14px;">Buyurtmani tasdiqlash</button>
         <div id="orderStatus" class="status-msg"></div>
       </form>
+    </section>
+
+    <section id="tab-history" class="panel">
+      <div class="form-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-family:'Fraunces',Georgia,serif;font-size:19px;">Buyurtmalar tarixi</strong>
+          <button type="button" class="btn btn-secondary" id="refreshHistoryBtn">Yangilash</button>
+        </div>
+        <div id="historyList" style="display:grid;gap:10px;"></div>
+      </div>
     </section>
   </div>
 
@@ -701,7 +712,56 @@
         locRequested = true;
         detectLocation(false);
       }
+      if (name === 'history') {
+        loadHistory();
+      }
     }
+
+    const HISTORY_STATUS = {
+      new: 'Yangi',
+      cooking: 'Tayyorlanmoqda',
+      delivering: 'Yetkazilmoqda',
+      done: 'Yetkazildi',
+      cancelled: 'Bekor qilindi',
+    };
+
+    async function loadHistory() {
+      const list = document.getElementById('historyList');
+      list.innerHTML = '<div style="font-size:13px;color:var(--muted);">Yuklanmoqda...</div>';
+      try {
+        const res = await fetch(`/api/orders?chat_id=${encodeURIComponent(chatId)}`);
+        const data = await res.json();
+        const orders = data.orders || [];
+        if (orders.length === 0) {
+          list.innerHTML = '<div style="font-size:13px;color:var(--muted);">Hozircha buyurtmalar tarixi bo‘sh.</div>';
+          return;
+        }
+        list.innerHTML = '';
+        orders.forEach(o => {
+          const card = document.createElement('div');
+          card.style.cssText = 'background:var(--bg-elevated);border:1px solid var(--border);border-radius:12px;padding:12px;display:grid;gap:5px;';
+          const dt = o.created_at ? new Date(o.created_at).toLocaleString('ru-RU') : '';
+          const st = HISTORY_STATUS[o.status] || o.status || 'Yangi';
+          card.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <strong style="font-size:14px;">Buyurtma #${o.id}</strong>
+              <span style="font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--basil-bg);color:var(--basil);">${st}</span>
+            </div>
+            <div style="font-size:13px;color:var(--text);">${o.pizza}${o.size && o.size !== '-' ? ` (${o.size})` : ''}</div>
+            <div style="font-size:12px;color:var(--muted);">${o.address || ''}</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;padding-top:4px;border-top:1px solid var(--border);">
+              <span style="color:var(--muted);">${dt}</span>
+              <strong style="font-variant-numeric:tabular-nums;">${formatPrice(o.total_price)}</strong>
+            </div>
+          `;
+          list.appendChild(card);
+        });
+      } catch {
+        list.innerHTML = '<div style="font-size:13px;color:#e56b5d;">Yuklashda xatolik yuz berdi.</div>';
+      }
+    }
+
+    document.getElementById('refreshHistoryBtn').addEventListener('click', loadHistory);
 
     document.querySelectorAll('.tab-btn').forEach(btn => {
       btn.addEventListener('click', () => switchTab(btn.dataset.tab));
@@ -1203,7 +1263,7 @@
     });
 
     const initialTab = new URLSearchParams(window.location.search).get('tab');
-    if (initialTab === 'order' || initialTab === 'menu') {
+    if (initialTab === 'order' || initialTab === 'menu' || initialTab === 'history') {
       switchTab(initialTab);
     }
 
