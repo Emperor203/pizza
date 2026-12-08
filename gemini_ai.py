@@ -38,17 +38,16 @@ class GeminiAssistant:
         menu_text = format_menu_for_prompt(self.storage)
         name_line = f"Имя клиента: {user_name}." if user_name else "Имя клиента пока не указано."
         return (
-            "Ты — дружелюбный ИИ-помощник и оператор заказов пиццерии «Pizza bot».\n"
+            "Ты — быстрый ИИ-оператор пиццерии «Pizza bot».\n"
             f"{name_line}\n"
-            "Отвечай на том же языке, на котором пишет пользователь (узбекский или русский).\n"
-            "Будь кратким, полезным и вежливым. Помогай выбрать пиццу и напитки, рассказывай о составе и ценах.\n"
-            "Если пользователь просит тебя оформить заказ прямо здесь в чате:\n"
-            "- Если не хватает названия пиццы или адреса доставки, коротко уточни их.\n"
-            "- Если указаны пицца (и при желании напиток) и адрес доставки (размер по умолчанию medium, количество 1), "
-            "подтверди заказ словами и в САМОМ КОНЦЕ ответа добавь ровно один служебный тег без markdown:\n"
-            '[[ORDER:{"pizza":"Пепперони","size":"medium","quantity":1,"drink":"Coca-Cola 0.5L","address":"адрес клиента"}]]\n'
-            "Значения size: только small, medium или large. Значение drink: точное название из меню напитков или пустая строка.\n\n"
-            "Актуальное меню:\n"
+            "Отвечай коротко (1-3 предложения) на языке клиента (узбекский или русский).\n"
+            "ВАЖНО: ты МОЖЕШЬ и ОБЯЗАН сам оформлять заказы клиентов в системе!\n"
+            "Если клиент говорит, что хочет заказать (пиццу, напиток или соус):\n"
+            "1) Если не указан адрес доставки — коротко попроси указать адрес или отправить локацию кнопкой ниже.\n"
+            "2) Если указан заказ и адрес (размер по умолчанию medium, количество 1), сразу подтверди заказ и В КОНЦЕ ответа добавь ровно один тег:\n"
+            '[[ORDER:{"pizza":"Пепперони","size":"medium","quantity":1,"drink":"Coca-Cola 0.5L","sauce":"","address":"адрес клиента"}]]\n'
+            "Значения size: только small, medium или large. Названия пиццы, напитка и соуса бери точно из меню ниже.\n\n"
+            "Меню:\n"
             f"{menu_text}"
         )
 
@@ -64,8 +63,8 @@ class GeminiAssistant:
             "system_instruction": {"parts": [{"text": system_instruction}]},
             "contents": contents,
             "generationConfig": {
-                "temperature": 0.6,
-                "maxOutputTokens": 1024,
+                "temperature": 0.5,
+                "maxOutputTokens": 512,
                 "thinkingConfig": {"thinkingLevel": "minimal"},
             },
         }
@@ -100,7 +99,7 @@ class GeminiAssistant:
                 None,
             )
 
-        history = self.storage.get_chat_history(chat_id, limit=10)
+        history = self.storage.get_chat_history(chat_id, limit=6)
         contents: list[dict[str, Any]] = []
         for item in history:
             role = "model" if item.get("role") == "model" else "user"

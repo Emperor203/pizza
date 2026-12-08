@@ -13,7 +13,15 @@ from pathlib import Path
 from typing import Any
 
 from gemini_ai import GeminiAssistant
-from menu_data import PIZZA_SIZES, calculate_drink_price, calculate_price
+from menu_data import (
+    DRINKS_MENU,
+    PIZZA_SIZES,
+    SAUCES_MENU,
+    calculate_drink_price,
+    calculate_price,
+    calculate_sauce_price,
+    get_all_pizzas,
+)
 from storage import Storage
 
 logging.basicConfig(
@@ -246,6 +254,45 @@ def is_pizza_trigger(text: str | None) -> bool:
     return False
 
 
+def is_menu_request(text: str | None) -> bool:
+    if not text:
+        return False
+    cleaned = re.sub(r"[^\w\s]", " ", text.lower()).strip()
+    if not cleaned:
+        return False
+    words = cleaned.split()
+    if len(words) > 3:
+        return False
+    menu_words = {
+        "menyu", "menu", "меню", "narx", "narxlar", "narxi",
+        "цена", "цены", "прайс", "каталог", "ассортимент",
+    }
+    if any(w in menu_words for w in words):
+        return True
+    return is_pizza_trigger(text)
+
+
+def format_full_menu_html(storage: Storage) -> str:
+    lines = ["🍕 <b>Pitsalar:</b>"]
+    for item in get_all_pizzas(storage):
+        p = item["prices"]
+        lines.append(
+            f"• <b>{html.escape(item['name'])}</b> — "
+            f"{p['small']:,} / {p['medium']:,} / {p['large']:,} so'm"
+        )
+    lines.append("\n🥤 <b>Ichimliklar:</b>")
+    for d in DRINKS_MENU:
+        lines.append(f"• {html.escape(d['name'])} — {d['price']:,} so'm")
+    lines.append("\n🥣 <b>Souslar:</b>")
+    for s in SAUCES_MENU:
+        lines.append(f"• {html.escape(s['name'])} — {s['price']:,} so'm")
+    lines.append(
+        "\n✍️ Buyurtma berish uchun yozing (masalan: <i>«1 ta o'rta Pepperoni va Cola, Chilonzor 5»</i>) "
+        "yoki pastdagi tugmadan foydalaning:"
+    )
+    return "\n".join(lines)
+
+
 def start_inline_keyboard(webapp_url: str = "") -> dict[str, Any]:
     if webapp_url:
         base = webapp_url.rstrip("/")
@@ -410,6 +457,20 @@ class PizzaBot:
             self.api.send_message(chat_id, "AI suhbat tarixi tozalandi 🧹")
             return
 
+        if text and text.startswith("/buyurtmalarim"):
+            orders = self.storage.get_user_orders(chat_id, limit=3)
+            if not orders:
+                self.api.send_message(chat_id, "Sizda hali buyurtmalar yo'q 🍕")
+                return
+            lines = ["🧾 <b>Oxirgi buyurtmalaringiz:</b>"]
+            for o in orders:
+                lines.append(
+                    f"• <b>#{o['id']}</b> — {html.escape(str(o['pizza']))} ({html.escape(str(o['size']))}) · "
+                    f"<b>{int(o.get('total_price') or 0):,} so'm</b>"
+                )
+            self.api.send_message(chat_id, "\n".join(lines))
+            return
+
         if text and (text.startswith("/cancel") or text == "❌ Отменить заказ"):
             self.storage.set_state(chat_id, None)
             self.api.send_message(
@@ -427,31 +488,11 @@ class PizzaBot:
             if text and reply_text.startswith("Какую пиццу вы хотите?"):
                 state = {"step": "waiting_for_pizza"}
                 self.storage.set_state(chat_id, state)
-            elif is_pizza_trigger(text):
-                self.storage.set_state(chat_id, {"step": "waiting_for_pizza"})
-                prompt_text = (
-                    "Какую пиццу вы хотите? 🍕\n"
-                    "Например: Маргарита, Пепперони, Четыре сыра."
-                )
-                reply_markup = {
-                    "force_reply": True,
-                    "input_field_placeholder": "Например: Маргарита",
-                }
-                if PIZZA_PHOTO_PATH.exists():
-                    try:
-                        self.api.send_photo(
-                            chat_id,
-                            PIZZA_PHOTO_PATH,
-                            caption=prompt_text,
-                            reply_markup=reply_markup,
-                        )
-                        return
-                    except Exception as exc:
-                        logger.warning("Не удалось отправить фото пиццы: %s", exc)
+            elif is_menu_request(text):
                 self.api.send_message(
                     chat_id,
-                    prompt_text,
-                    reply_markup=reply_markup,
+                    format_full_menu_html(self.storage),
+                    reply_markup=start_inline_keyboard(self.webapp_url),
                 )
                 return
             elif location:
@@ -619,12 +660,16 @@ class PizzaBot:
             except (TypeError, ValueError):
                 qty = 1
             drink = str(order_data.get("drink") or "").strip()
+            sauce = str(order_data.get("sauce") or "").strip()
             address = str(order_data.get("address") or "Ko'rsatilmagan").strip()
             customer_name = user_name or from_user.get("first_name", "")
-            total_price = calculate_price(pizza, size_key, qty, storage=self.storage) + (
-                calculate_drink_price(drink, 1) if drink else 0
+            total_price = (
+                calculate_price(pizza, size_key, qty, storage=self.storage)
+                + (calculate_drink_price(drink, 1) if drink else 0)
+                + (calculate_sauce_price(sauce, 1) if sauce else 0)
             )
-            order_label = f"{pizza} + {drink}" if drink else pizza
+            extras = [x for x in [drink, sauce] if x]
+            order_label = f"{pizza} + {', '.join(extras)}" if extras else pizza
             order_id = self.storage.create_order(
                 chat_id=chat_id,
                 customer_name=customer_name,
@@ -637,12 +682,14 @@ class PizzaBot:
                 total_price=total_price,
             )
             drink_line = f"\n🥤 Ichimlik: <b>{html.escape(drink)}</b>" if drink else ""
+            sauce_line = f"\n🥣 Sous: <b>{html.escape(sauce)}</b>" if sauce else ""
             confirm = (
                 f"{html.escape(ai_reply)}\n\n"
                 f"✅ <b>Buyurtma #{order_id} rasmiylashtirildi!</b>\n"
                 f"🍕 Pitsa: <b>{html.escape(pizza)}</b> x{qty}\n"
                 f"📏 O'lcham: <b>{html.escape(size_label)}</b>"
-                f"{drink_line}\n"
+                f"{drink_line}"
+                f"{sauce_line}\n"
                 f"📍 Manzil: <b>{html.escape(address)}</b>\n"
                 f"💰 Jami: <b>{total_price:,} so'm</b>"
             )
