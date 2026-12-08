@@ -4,6 +4,7 @@ import json
 import logging
 import mimetypes
 import os
+import random
 import re
 import time
 import urllib.error
@@ -149,6 +150,18 @@ class TelegramAPI:
             self.call("deleteMessage", {"chat_id": chat_id, "message_id": message_id})
         except Exception:
             pass
+
+    def send_sticker(self, chat_id: int, sticker: str) -> Any:
+        return self.call("sendSticker", {"chat_id": chat_id, "sticker": sticker})
+
+    def get_sticker_set(self, name: str) -> list[str]:
+        try:
+            res = self.call("getStickerSet", {"name": name}, timeout=5)
+            stickers = (res or {}).get("stickers") or []
+            return [s["file_id"] for s in stickers if isinstance(s, dict) and s.get("file_id")]
+        except Exception as exc:
+            logger.warning("Failed to load sticker set %s: %s", name, exc)
+            return []
 
     def send_photo(
         self,
@@ -360,6 +373,20 @@ class PizzaBot:
         self.storage = storage or Storage()
         self.assistant = assistant or GeminiAssistant(self.storage)
         self.webapp_url = webapp_url if webapp_url is not None else resolve_webapp_url()
+        self.sticker_set_name = os.getenv("MENU_STICKER_SET", "Pizza_bot").strip()
+        self._menu_stickers: list[str] | None = None
+
+    def _send_menu_sticker(self, chat_id: int) -> None:
+        if not self.sticker_set_name:
+            return
+        if self._menu_stickers is None:
+            self._menu_stickers = self.api.get_sticker_set(self.sticker_set_name)
+        if not self._menu_stickers:
+            return
+        try:
+            self.api.send_sticker(chat_id, random.choice(self._menu_stickers))
+        except Exception as exc:
+            logger.warning("Failed to send menu sticker: %s", exc)
 
     def handle_update(self, update: dict[str, Any]) -> None:
         if "callback_query" in update:
@@ -489,6 +516,7 @@ class PizzaBot:
                 state = {"step": "waiting_for_pizza"}
                 self.storage.set_state(chat_id, state)
             elif is_menu_request(text):
+                self._send_menu_sticker(chat_id)
                 self.api.send_message(
                     chat_id,
                     format_full_menu_html(self.storage),
