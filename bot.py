@@ -6,12 +6,29 @@ import mimetypes
 import os
 import random
 import re
+import socket
 import time
 import urllib.error
 import urllib.request
 import uuid
 from pathlib import Path
 from typing import Any
+
+# Vercel serverless containers lack IPv6 egress; prefer IPv4 to prevent Errno 99.
+_orig_getaddrinfo = socket.getaddrinfo
+
+
+def _ipv4_first_getaddrinfo(host, port, family=0, type=0, proto=0, flags=0):
+    try:
+        res = _orig_getaddrinfo(host, port, socket.AF_INET, type, proto, flags)
+        if res:
+            return res
+    except socket.gaierror:
+        pass
+    return _orig_getaddrinfo(host, port, family, type, proto, flags)
+
+
+socket.getaddrinfo = _ipv4_first_getaddrinfo
 
 from gemini_ai import GeminiAssistant
 from menu_data import (
