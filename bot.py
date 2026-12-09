@@ -336,6 +336,10 @@ def language_keyboard() -> dict[str, Any]:
 
 
 def start_inline_keyboard(webapp_url: str = "", lang: str = "uz") -> dict[str, Any]:
+    lang_btn = {
+        "text": "🌐 Сменить язык / Til" if lang == "ru" else "🌐 Tilni o'zgartirish / Язык",
+        "callback_data": "choose_lang",
+    }
     if webapp_url:
         base = webapp_url.rstrip("/")
         sep = "&" if "?" in base else "?"
@@ -346,7 +350,8 @@ def start_inline_keyboard(webapp_url: str = "", lang: str = "uz") -> dict[str, A
                 [
                     {"text": menu_label, "web_app": {"url": f"{base}{sep}tab=menu&lang={lang}"}},
                     {"text": order_label, "web_app": {"url": f"{base}{sep}tab=order&lang={lang}"}},
-                ]
+                ],
+                [lang_btn],
             ]
         }
 
@@ -355,7 +360,8 @@ def start_inline_keyboard(webapp_url: str = "", lang: str = "uz") -> dict[str, A
             [
                 {"text": "🍕 Меню" if lang == "ru" else "🍕 Menyu", "callback_data": "action:menu"},
                 {"text": "🛒 Заказать" if lang == "ru" else "🛒 Buyurtma berish", "callback_data": "action:order"},
-            ]
+            ],
+            [lang_btn],
         ]
     }
 
@@ -453,6 +459,15 @@ class PizzaBot:
 
         chat_id = message["chat"]["id"]
         message_id = message["message_id"]
+
+        if data == "choose_lang":
+            self.api.answer_callback_query(callback_id)
+            self.api.send_message(
+                chat_id,
+                "Tilni tanlang / Выберите язык:",
+                reply_markup=language_keyboard(),
+            )
+            return
 
         if data in {"lang:uz", "lang:ru"}:
             lang = data.split(":", 1)[1]
