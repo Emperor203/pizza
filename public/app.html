@@ -745,6 +745,8 @@
     };
 
     function t(key) { return I18N[currentLang][key] || I18N.uz[key] || key; }
+    function locName(item) { return (currentLang === 'uz' && item.name_uz) ? item.name_uz : item.name; }
+    function locDesc(item) { return (currentLang === 'uz' && item.description_uz) ? item.description_uz : item.description; }
 
     function applyLanguage() {
       document.getElementById('langToggleBtn').textContent = currentLang.toUpperCase();
@@ -900,7 +902,8 @@
       const pSec = document.getElementById('pizzaOrderSection');
       pSec.style.display = hasPizza ? 'grid' : 'none';
       if (hasPizza) {
-        document.getElementById('selectedPizzaTitle').textContent = selectedPizza;
+        const pObj = menuData.find(p => p.name === selectedPizza);
+        document.getElementById('selectedPizzaTitle').textContent = pObj ? locName(pObj) : selectedPizza;
       }
       document.getElementById('qtyVal').textContent = quantity;
       document.getElementById('drinkQtyVal').textContent = drinkQty;
@@ -925,7 +928,7 @@
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = `size-pill${selectedSize === key ? ' active' : ''}`;
-        btn.innerHTML = `<strong>${SIZE_SHORT[key]}</strong><small>${Number(price).toLocaleString('ru-RU')}</small>`;
+        btn.innerHTML = `<strong>${t('sizeShort')[key]}</strong><small>${Number(price).toLocaleString('ru-RU')}</small>`;
         btn.addEventListener('click', () => {
           selectedSize = key;
           renderSizePills();
@@ -953,9 +956,9 @@
       modalSauceItem = null;
       modalQty = (selectedPizza === item.name && quantity > 0) ? quantity : 1;
       document.getElementById('modalImg').src = item.image || '/images/margherita.jpg';
-      document.getElementById('modalImg').alt = item.name;
-      document.getElementById('modalTitle').textContent = item.name;
-      document.getElementById('modalDesc').textContent = item.description;
+      document.getElementById('modalImg').alt = locName(item);
+      document.getElementById('modalTitle').textContent = locName(item);
+      document.getElementById('modalDesc').textContent = locDesc(item);
       document.getElementById('modalSizePills').parentElement.style.display = '';
       document.getElementById('modalAddonsGrid').style.display = 'grid';
       document.getElementById('modalDrink').value = selectedDrink;
@@ -973,9 +976,9 @@
       modalDrinkItem = drink;
       modalQty = (selectedDrink === drink.name && drinkQty > 0) ? drinkQty : 1;
       document.getElementById('modalImg').src = drink.image || '/images/drinks/cola.jpg';
-      document.getElementById('modalImg').alt = drink.name;
-      document.getElementById('modalTitle').textContent = drink.name;
-      document.getElementById('modalDesc').textContent = drink.description;
+      document.getElementById('modalImg').alt = locName(drink);
+      document.getElementById('modalTitle').textContent = locName(drink);
+      document.getElementById('modalDesc').textContent = locDesc(drink);
       document.getElementById('modalSizePills').parentElement.style.display = 'none';
       document.getElementById('modalAddonsGrid').style.display = 'none';
       updateModalButton();
@@ -988,9 +991,9 @@
       modalSauceItem = sauce;
       modalQty = (selectedSauce === sauce.name && sauceQty > 0) ? sauceQty : 1;
       document.getElementById('modalImg').src = sauce.image || '/images/sauces/garlic.jpg';
-      document.getElementById('modalImg').alt = sauce.name;
-      document.getElementById('modalTitle').textContent = sauce.name;
-      document.getElementById('modalDesc').textContent = sauce.description;
+      document.getElementById('modalImg').alt = locName(sauce);
+      document.getElementById('modalTitle').textContent = locName(sauce);
+      document.getElementById('modalDesc').textContent = locDesc(sauce);
       document.getElementById('modalSizePills').parentElement.style.display = 'none';
       document.getElementById('modalAddonsGrid').style.display = 'none';
       updateModalButton();
@@ -1162,12 +1165,12 @@
         const hero = document.createElement('div');
         hero.className = 'hero-card';
         hero.innerHTML = `
-          <img src="${featured.image || '/images/margherita.jpg'}" alt="${featured.name}" />
+          <img src="${featured.image || '/images/margherita.jpg'}" alt="${locName(featured)}" />
           <div class="hero-overlay">
             <span class="hero-badge">${t('chefPick')}</span>
-            <div class="hero-title">${featured.name}</div>
+            <div class="hero-title">${locName(featured)}</div>
             <div class="hero-sub">
-              <span>${featured.description}</span>
+              <span>${locDesc(featured)}</span>
               <strong style="white-space:nowrap;">${formatPrice(featured.prices.small)} ${t('from')}</strong>
             </div>
           </div>
@@ -1181,12 +1184,12 @@
         row.className = 'pizza-row';
         row.style.cursor = 'pointer';
         row.innerHTML = `
-          <img class="pizza-thumb" src="${item.image || '/images/margherita.jpg'}" alt="${item.name}" loading="lazy" />
+          <img class="pizza-thumb" src="${item.image || '/images/margherita.jpg'}" alt="${locName(item)}" loading="lazy" />
           <div class="pizza-info">
             <div class="pizza-head">
-              <h2 class="pizza-title">${item.name}</h2>
+              <h2 class="pizza-title">${locName(item)}</h2>
             </div>
-            <p class="pizza-desc">${item.description}</p>
+            <p class="pizza-desc">${locDesc(item)}</p>
             <div class="pizza-actions">
               <span class="price-tag">${formatPrice(item.prices.small)} ${t('from')}</span>
               <button class="btn select-pizza-btn" type="button">${t('choose')}</button>
@@ -1204,7 +1207,7 @@
       drinksData.forEach(drink => {
         const opt = document.createElement('option');
         opt.value = drink.name;
-        opt.textContent = `${drink.name} (${formatPrice(drink.price)})`;
+        opt.textContent = `${locName(drink)} (${formatPrice(drink.price)})`;
         drinkSelect.appendChild(opt);
         modalDrink.appendChild(opt.cloneNode(true));
 
@@ -1212,12 +1215,12 @@
         dRow.className = 'pizza-row';
         dRow.style.cursor = 'pointer';
         dRow.innerHTML = `
-          <img class="pizza-thumb" src="${drink.image || '/images/drinks/cola.jpg'}" alt="${drink.name}" loading="lazy" />
+          <img class="pizza-thumb" src="${drink.image || '/images/drinks/cola.jpg'}" alt="${locName(drink)}" loading="lazy" />
           <div class="pizza-info">
             <div class="pizza-head">
-              <h2 class="pizza-title">${drink.name}</h2>
+              <h2 class="pizza-title">${locName(drink)}</h2>
             </div>
-            <p class="pizza-desc">${drink.description}</p>
+            <p class="pizza-desc">${locDesc(drink)}</p>
             <div class="pizza-actions">
               <span class="price-tag">${formatPrice(drink.price)}</span>
               <button type="button" class="btn btn-secondary">${t('add')}</button>
@@ -1240,7 +1243,7 @@
       saucesData.forEach(sauce => {
         const opt = document.createElement('option');
         opt.value = sauce.name;
-        opt.textContent = `${sauce.name} (${formatPrice(sauce.price)})`;
+        opt.textContent = `${locName(sauce)} (${formatPrice(sauce.price)})`;
         sauceSelect.appendChild(opt);
         modalSauce.appendChild(opt.cloneNode(true));
 
@@ -1248,12 +1251,12 @@
         sRow.className = 'pizza-row';
         sRow.style.cursor = 'pointer';
         sRow.innerHTML = `
-          <img class="pizza-thumb" src="${sauce.image || '/images/sauces/garlic.jpg'}" alt="${sauce.name}" loading="lazy" />
+          <img class="pizza-thumb" src="${sauce.image || '/images/sauces/garlic.jpg'}" alt="${locName(sauce)}" loading="lazy" />
           <div class="pizza-info">
             <div class="pizza-head">
-              <h2 class="pizza-title">${sauce.name}</h2>
+              <h2 class="pizza-title">${locName(sauce)}</h2>
             </div>
-            <p class="pizza-desc">${sauce.description}</p>
+            <p class="pizza-desc">${locDesc(sauce)}</p>
             <div class="pizza-actions">
               <span class="price-tag">${formatPrice(sauce.price)}</span>
               <button type="button" class="btn btn-secondary">${t('add')}</button>

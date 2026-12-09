@@ -295,22 +295,30 @@ def is_history_request(text: str | None) -> bool:
     }
 
 
-def format_full_menu_html(storage: Storage) -> str:
-    lines = ["🍕 <b>Pitsalar:</b>"]
+def format_full_menu_html(storage: Storage, lang: str = "uz") -> str:
+    is_ru = lang == "ru"
+    cur = "сум" if is_ru else "so'm"
+    lines = ["🍕 <b>Пиццы:</b>" if is_ru else "🍕 <b>Pitsalar:</b>"]
     for item in get_all_pizzas(storage):
         p = item["prices"]
+        name = item["name"] if is_ru else item.get("name_uz", item["name"])
         lines.append(
-            f"• <b>{html.escape(item['name'])}</b> — "
-            f"{p['small']:,} / {p['medium']:,} / {p['large']:,} so'm"
+            f"• <b>{html.escape(name)}</b> — "
+            f"{p['small']:,} / {p['medium']:,} / {p['large']:,} {cur}"
         )
-    lines.append("\n🥤 <b>Ichimliklar:</b>")
+    lines.append("\n🥤 <b>Напитки:</b>" if is_ru else "\n🥤 <b>Ichimliklar:</b>")
     for d in DRINKS_MENU:
-        lines.append(f"• {html.escape(d['name'])} — {d['price']:,} so'm")
-    lines.append("\n🥣 <b>Souslar:</b>")
+        name = d["name"] if is_ru else d.get("name_uz", d["name"])
+        lines.append(f"• {html.escape(name)} — {d['price']:,} {cur}")
+    lines.append("\n🥣 <b>Соусы:</b>" if is_ru else "\n🥣 <b>Souslar:</b>")
     for s in SAUCES_MENU:
-        lines.append(f"• {html.escape(s['name'])} — {s['price']:,} so'm")
+        name = s["name"] if is_ru else s.get("name_uz", s["name"])
+        lines.append(f"• {html.escape(name)} — {s['price']:,} {cur}")
     lines.append(
-        "\n✍️ Buyurtma berish uchun yozing (masalan: <i>«1 ta o'rta Pepperoni va Cola, Chilonzor 5»</i>) "
+        "\n✍️ Напишите заказ сюда (например: <i>«1 средняя Пепперони, Чиланзар 5»</i>) "
+        "или нажмите кнопку ниже:"
+        if is_ru
+        else "\n✍️ Buyurtma berish uchun yozing (masalan: <i>«1 ta o'rta Pepperoni, Chilonzor 5»</i>) "
         "yoki pastdagi tugmadan foydalaning:"
     )
     return "\n".join(lines)
@@ -608,7 +616,7 @@ class PizzaBot:
                 self._send_menu_sticker(chat_id)
                 self.api.send_message(
                     chat_id,
-                    format_full_menu_html(self.storage),
+                    format_full_menu_html(self.storage, lang=lang),
                     reply_markup=start_inline_keyboard(self.webapp_url, lang=lang),
                 )
                 return
