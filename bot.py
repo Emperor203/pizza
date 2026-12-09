@@ -567,6 +567,7 @@ class PizzaBot:
                     from_user=from_user,
                     latitude=latitude,
                     longitude=longitude,
+                    show_thinking=False,
                 )
                 return
             elif text and not text.startswith("/"):
@@ -680,16 +681,18 @@ class PizzaBot:
         from_user: dict[str, Any],
         latitude: float | None = None,
         longitude: float | None = None,
+        show_thinking: bool = True,
     ) -> None:
         thinking_msg_id: int | None = None
-        try:
-            sent_thinking = self.api.send_message(
-                chat_id, "⏳ Javob tayyorlanmoqda..."
-            )
-            if isinstance(sent_thinking, dict):
-                thinking_msg_id = sent_thinking.get("message_id")
-        except Exception:
-            pass
+        if show_thinking:
+            try:
+                sent_thinking = self.api.send_message(
+                    chat_id, "⏳ Javob tayyorlanmoqda..."
+                )
+                if isinstance(sent_thinking, dict):
+                    thinking_msg_id = sent_thinking.get("message_id")
+            except Exception:
+                pass
 
         try:
             ai_reply, order_data = self.assistant.ask_with_order(
@@ -744,8 +747,6 @@ class PizzaBot:
                 f"💰 Jami: <b>{total_price:,} so'm</b>"
             )
             self.api.send_message(chat_id, confirm, reply_markup=remove_keyboard())
-            if latitude is not None and longitude is not None:
-                self.api.send_location(chat_id, latitude, longitude)
             if self.admin_chat_id:
                 try:
                     admin_id = int(self.admin_chat_id)
