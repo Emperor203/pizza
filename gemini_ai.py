@@ -12,8 +12,8 @@ from storage import Storage
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_GEMINI_MODEL = "gemini-3.6-flash"
-FALLBACK_GEMINI_MODEL = "gemini-3.1-flash-lite"
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+FALLBACK_GEMINI_MODELS = ["gemini-3.5-flash", "gemini-3.6-flash"]
 ORDER_TAG_RE = re.compile(r"\[\[ORDER:(\{.*?\})\]\]", re.DOTALL)
 
 
@@ -59,14 +59,17 @@ class GeminiAssistant:
             f"https://generativelanguage.googleapis.com/v1beta/models/"
             f"{target_model}:generateContent?key={self.api_key}"
         )
+        gen_config: dict[str, Any] = {
+            "temperature": 0.5,
+            "maxOutputTokens": 450,
+        }
+        if target_model.startswith(("gemini-3.6", "gemini-3.7", "gemini-3.8")):
+            gen_config["thinkingConfig"] = {"thinkingLevel": "minimal"}
+
         payload = {
             "system_instruction": {"parts": [{"text": system_instruction}]},
             "contents": contents,
-            "generationConfig": {
-                "temperature": 0.5,
-                "maxOutputTokens": 512,
-                "thinkingConfig": {"thinkingLevel": "minimal"},
-            },
+            "generationConfig": gen_config,
         }
         data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         req = urllib.request.Request(
@@ -75,7 +78,7 @@ class GeminiAssistant:
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=12) as resp:
+        with urllib.request.urlopen(req, timeout=6) as resp:
             body = json.loads(resp.read().decode("utf-8"))
 
         candidates = body.get("candidates") or []
@@ -108,9 +111,9 @@ class GeminiAssistant:
 
         sys_prompt = self._build_system_instruction(user_name)
         reply = ""
-        models_to_try = [self.model]
-        if FALLBACK_GEMINI_MODEL != self.model:
-            models_to_try.append(FALLBACK_GEMINI_MODEL)
+        models_to_try = [self.model] + [
+            m for m in FALLBACK_GEMINI_MODELS if m != self.model
+        ]
 
         for idx, model_name in enumerate(models_to_try):
             try:
