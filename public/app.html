@@ -489,29 +489,32 @@
           <h1>Pizza Bot</h1>
         </div>
       </div>
-      <span id="userGreeting" class="greeting-pill">Xush kelibsiz</span>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <button type="button" id="langToggleBtn" class="greeting-pill" style="cursor:pointer;">UZ</button>
+        <span id="userGreeting" class="greeting-pill">Xush kelibsiz</span>
+      </div>
     </header>
 
     <div class="tabs">
-      <button class="tab-btn active" data-tab="menu">Menyu</button>
-      <button class="tab-btn" data-tab="order">Buyurtma</button>
-      <button class="tab-btn" data-tab="history">Tarix</button>
+      <button class="tab-btn active" data-tab="menu" id="tabBtnMenu">Menyu</button>
+      <button class="tab-btn" data-tab="order" id="tabBtnOrder">Buyurtma</button>
+      <button class="tab-btn" data-tab="history" id="tabBtnHistory">Tarix</button>
     </div>
 
     <section id="tab-menu" class="panel active">
       <div id="heroSlot"></div>
-      <div class="section-label">Barcha pitsalar</div>
+      <div class="section-label" id="lblPizzas">Barcha pitsalar</div>
       <div id="menuList" class="menu-list"></div>
-      <div class="section-label" style="margin-top:20px;">Ichimliklar</div>
+      <div class="section-label" id="lblDrinks" style="margin-top:20px;">Ichimliklar</div>
       <div id="drinksList" class="menu-list"></div>
-      <div class="section-label" style="margin-top:20px;">Souslar</div>
+      <div class="section-label" id="lblSauces" style="margin-top:20px;">Souslar</div>
       <div id="saucesList" class="menu-list"></div>
     </section>
 
     <section id="tab-order" class="panel">
       <div id="emptyCartBox" class="form-card" style="text-align:center;padding:28px 16px;">
-        <div style="font-family:'Fraunces',Georgia,serif;font-size:20px;font-weight:600;">Buyurtma savati bo'sh</div>
-        <p style="font-size:13px;color:var(--muted);line-height:1.5;">Menyudan yoqtirgan pitsa, ichimlik yoki sousni tanlang.</p>
+        <div id="emptyTitle" style="font-family:'Fraunces',Georgia,serif;font-size:20px;font-weight:600;">Buyurtma savati bo'sh</div>
+        <p id="emptyDesc" style="font-size:13px;color:var(--muted);line-height:1.5;">Menyudan yoqtirgan pitsa, ichimlik yoki sousni tanlang.</p>
         <button type="button" class="btn" id="goMenuBtn" style="margin:4px auto 0;padding:11px 18px;">Menyudan tanlash</button>
       </div>
       <form id="orderForm" class="form-card" style="display:none;">
@@ -525,14 +528,14 @@
             </div>
           </div>
           <div>
-            <label>O'lcham</label>
+            <label id="lblSize">O'lcham</label>
             <div id="sizePills" class="size-pills"></div>
           </div>
         </div>
         <div style="display:grid;gap:10px;">
           <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end;">
             <div>
-              <label for="orderDrink">Ichimlik</label>
+              <label for="orderDrink" id="lblOrderDrink">Ichimlik</label>
               <select id="orderDrink"></select>
             </div>
             <div class="qty-row" style="gap:8px;">
@@ -543,7 +546,7 @@
           </div>
           <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end;">
             <div>
-              <label for="orderSauce">Sous</label>
+              <label for="orderSauce" id="lblOrderSauce">Sous</label>
               <select id="orderSauce"></select>
             </div>
             <div class="qty-row" style="gap:8px;">
@@ -554,22 +557,22 @@
           </div>
         </div>
         <div>
-          <label for="orderName">Ismingiz</label>
+          <label for="orderName" id="lblOrderName">Ismingiz</label>
           <input id="orderName" type="text" placeholder="Ismingiz" required />
         </div>
         <div>
-          <label for="orderAddress">Manzil va telefon (GPS aniqlansa ixtiyoriy)</label>
+          <label for="orderAddress" id="lblOrderAddress">Manzil va telefon (GPS aniqlansa ixtiyoriy)</label>
           <textarea id="orderAddress" rows="2" placeholder="Masalan: Chilonzor 5, 12-uy, +99890..."></textarea>
           <div class="loc-row">
             <button type="button" class="btn btn-secondary" id="detectLocBtn">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
-              Joylashuvni aniqlash
+              <span id="detectLocLabel">Joylashuvni aniqlash</span>
             </button>
             <span id="locStatus" class="loc-status"></span>
           </div>
         </div>
         <div class="total-box">
-          <span>Jami</span>
+          <span id="lblTotal">Jami</span>
           <span id="orderTotal">0 so'm</span>
         </div>
         <button type="submit" class="btn" id="orderSubmitBtn" style="padding:13px 16px;font-size:14px;">Buyurtmani tasdiqlash</button>
@@ -580,7 +583,7 @@
     <section id="tab-history" class="panel">
       <div class="form-card">
         <div style="display:flex;justify-content:space-between;align-items:center;">
-          <strong style="font-family:'Fraunces',Georgia,serif;font-size:19px;">Buyurtmalar tarixi</strong>
+          <strong id="lblHistoryTitle" style="font-family:'Fraunces',Georgia,serif;font-size:19px;">Buyurtmalar tarixi</strong>
           <button type="button" class="btn btn-secondary" id="refreshHistoryBtn">Yangilash</button>
         </div>
         <div id="historyList" style="display:grid;gap:10px;"></div>
@@ -661,6 +664,122 @@
     const userName = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ')
       || (tgUser.username ? `@${tgUser.username}` : '');
 
+    const urlParams = new URLSearchParams(window.location.search);
+    let currentLang = urlParams.get('lang') || localStorage.getItem('pizza_lang') || 'uz';
+    if (currentLang !== 'uz' && currentLang !== 'ru') currentLang = 'uz';
+    localStorage.setItem('pizza_lang', currentLang);
+
+    const I18N = {
+      uz: {
+        greeting: 'Xush kelibsiz',
+        tabMenu: 'Menyu',
+        tabOrder: 'Buyurtma',
+        tabHistory: 'Tarix',
+        pizzas: 'Barcha pitsalar',
+        drinks: 'Ichimliklar',
+        sauces: 'Souslar',
+        chefPick: 'Oshpaz tavsiyasi',
+        from: 'dan',
+        choose: 'Tanlash',
+        add: "Qo'shish",
+        emptyTitle: "Buyurtma savati bo'sh",
+        emptyDesc: 'Menyudan yoqtirgan pitsa, ichimlik yoki sousni tanlang.',
+        goMenu: 'Menyudan tanlash',
+        size: "O'lcham",
+        drink: 'Ichimlik',
+        sauce: 'Sous',
+        noDrink: 'Ichimliksiz',
+        noSauce: 'Soussiz',
+        name: 'Ismingiz',
+        address: 'Manzil va telefon (GPS aniqlansa ixtiyoriy)',
+        addressPh: 'Masalan: Chilonzor 5, 12-uy, +99890...',
+        detectLoc: 'Joylashuvni aniqlash',
+        total: 'Jami',
+        submit: 'Buyurtmani tasdiqlash',
+        historyTitle: 'Buyurtmalar tarixi',
+        refresh: 'Yangilash',
+        emptyHistory: "Hozircha buyurtmalar tarixi bo'sh.",
+        loading: 'Yuklanmoqda...',
+        currency: "so'm",
+        orderBtn: 'Buyurtma berish',
+        addToOrder: "Buyurtmaga qo'shish",
+        sizeShort: { small: '25 sm', medium: '30 sm', large: '35 sm' },
+        status: { new: 'Yangi', cooking: 'Tayyorlanmoqda', delivering: 'Yetkazilmoqda', done: 'Yetkazildi', cancelled: 'Bekor qilindi' },
+      },
+      ru: {
+        greeting: 'Добро пожаловать',
+        tabMenu: 'Меню',
+        tabOrder: 'Заказ',
+        tabHistory: 'История',
+        pizzas: 'Все пиццы',
+        drinks: 'Напитки',
+        sauces: 'Соусы',
+        chefPick: 'Выбор шефа',
+        from: 'от',
+        choose: 'Выбрать',
+        add: 'Добавить',
+        emptyTitle: 'Корзина пуста',
+        emptyDesc: 'Выберите пиццу, напиток или соус из меню.',
+        goMenu: 'Перейти в меню',
+        size: 'Размер',
+        drink: 'Напиток',
+        sauce: 'Соус',
+        noDrink: 'Без напитка',
+        noSauce: 'Без соуса',
+        name: 'Ваше имя',
+        address: 'Адрес и телефон (необязательно при GPS)',
+        addressPh: 'Например: Чиланзар 5, дом 12, +99890...',
+        detectLoc: 'Определить локацию',
+        total: 'Итого',
+        submit: 'Оформить заказ',
+        historyTitle: 'История покупок',
+        refresh: 'Обновить',
+        emptyHistory: 'История заказов пока пуста.',
+        loading: 'Загрузка...',
+        currency: 'сум',
+        orderBtn: 'Заказать',
+        addToOrder: 'Добавить в заказ',
+        sizeShort: { small: '25 см', medium: '30 см', large: '35 см' },
+        status: { new: 'Новый', cooking: 'Готовится', delivering: 'В пути', done: 'Доставлен', cancelled: 'Отменён' },
+      },
+    };
+
+    function t(key) { return I18N[currentLang][key] || I18N.uz[key] || key; }
+
+    function applyLanguage() {
+      document.getElementById('langToggleBtn').textContent = currentLang.toUpperCase();
+      if (!userName) document.getElementById('userGreeting').textContent = t('greeting');
+      document.getElementById('tabBtnMenu').textContent = t('tabMenu');
+      document.getElementById('tabBtnOrder').textContent = t('tabOrder');
+      document.getElementById('tabBtnHistory').textContent = t('tabHistory');
+      document.getElementById('lblPizzas').textContent = t('pizzas');
+      document.getElementById('lblDrinks').textContent = t('drinks');
+      document.getElementById('lblSauces').textContent = t('sauces');
+      document.getElementById('emptyTitle').textContent = t('emptyTitle');
+      document.getElementById('emptyDesc').textContent = t('emptyDesc');
+      document.getElementById('goMenuBtn').textContent = t('goMenu');
+      document.getElementById('lblSize').textContent = t('size');
+      document.getElementById('lblOrderDrink').textContent = t('drink');
+      document.getElementById('lblOrderSauce').textContent = t('sauce');
+      document.getElementById('lblOrderName').textContent = t('name');
+      document.getElementById('orderName').placeholder = t('name');
+      document.getElementById('lblOrderAddress').textContent = t('address');
+      document.getElementById('orderAddress').placeholder = t('addressPh');
+      document.getElementById('detectLocLabel').textContent = t('detectLoc');
+      document.getElementById('lblTotal').textContent = t('total');
+      document.getElementById('orderSubmitBtn').textContent = t('submit');
+      document.getElementById('lblHistoryTitle').textContent = t('historyTitle');
+      document.getElementById('refreshHistoryBtn').textContent = t('refresh');
+    }
+
+    document.getElementById('langToggleBtn').addEventListener('click', () => {
+      currentLang = currentLang === 'uz' ? 'ru' : 'uz';
+      localStorage.setItem('pizza_lang', currentLang);
+      applyLanguage();
+      if (menuData.length) renderAllMenu();
+      updateTotal();
+    });
+
     if (userName) {
       document.getElementById('userGreeting').textContent = userName;
       document.getElementById('orderName').value = userName;
@@ -727,13 +846,13 @@
 
     async function loadHistory() {
       const list = document.getElementById('historyList');
-      list.innerHTML = '<div style="font-size:13px;color:var(--muted);">Yuklanmoqda...</div>';
+      list.innerHTML = `<div style="font-size:13px;color:var(--muted);">${t('loading')}</div>`;
       try {
         const res = await fetch(`/api/orders?chat_id=${encodeURIComponent(chatId)}`);
         const data = await res.json();
         const orders = data.orders || [];
         if (orders.length === 0) {
-          list.innerHTML = '<div style="font-size:13px;color:var(--muted);">Hozircha buyurtmalar tarixi bo‘sh.</div>';
+          list.innerHTML = `<div style="font-size:13px;color:var(--muted);">${t('emptyHistory')}</div>`;
           return;
         }
         list.innerHTML = '';
@@ -741,10 +860,10 @@
           const card = document.createElement('div');
           card.style.cssText = 'background:var(--bg-elevated);border:1px solid var(--border);border-radius:12px;padding:12px;display:grid;gap:5px;';
           const dt = o.created_at ? new Date(o.created_at).toLocaleString('ru-RU') : '';
-          const st = HISTORY_STATUS[o.status] || o.status || 'Yangi';
+          const st = (t('status') && t('status')[o.status]) || o.status || '';
           card.innerHTML = `
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-              <strong style="font-size:14px;">Buyurtma #${o.id}</strong>
+              <strong style="font-size:14px;">#${o.id}</strong>
               <span style="font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--basil-bg);color:var(--basil);">${st}</span>
             </div>
             <div style="font-size:13px;color:var(--text);">${o.pizza}${o.size && o.size !== '-' ? ` (${o.size})` : ''}</div>
@@ -768,7 +887,7 @@
     });
 
     function formatPrice(num) {
-      return Number(num || 0).toLocaleString('ru-RU') + " so'm";
+      return Number(num || 0).toLocaleString('ru-RU') + ' ' + t('currency');
     }
 
     document.getElementById('goMenuBtn').addEventListener('click', () => switchTab('menu'));
@@ -1017,7 +1136,10 @@
       menuData = data.menu || [];
       drinksData = data.drinks || [];
       saucesData = data.sauces || [];
+      renderAllMenu();
+    }
 
+    function renderAllMenu() {
       const heroSlot = document.getElementById('heroSlot');
       const menuList = document.getElementById('menuList');
       const drinksList = document.getElementById('drinksList');
@@ -1030,10 +1152,10 @@
       menuList.innerHTML = '';
       drinksList.innerHTML = '';
       saucesList.innerHTML = '';
-      drinkSelect.innerHTML = '<option value="">Ichimliksiz</option>';
-      modalDrink.innerHTML = '<option value="">Ichimliksiz</option>';
-      sauceSelect.innerHTML = '<option value="">Soussiz</option>';
-      modalSauce.innerHTML = '<option value="">Soussiz</option>';
+      drinkSelect.innerHTML = `<option value="">${t('noDrink')}</option>`;
+      modalDrink.innerHTML = `<option value="">${t('noDrink')}</option>`;
+      sauceSelect.innerHTML = `<option value="">${t('noSauce')}</option>`;
+      modalSauce.innerHTML = `<option value="">${t('noSauce')}</option>`;
 
       const featured = menuData.find(p => p.id === 'pepperoni') || menuData[0];
       if (featured) {
@@ -1042,11 +1164,11 @@
         hero.innerHTML = `
           <img src="${featured.image || '/images/margherita.jpg'}" alt="${featured.name}" />
           <div class="hero-overlay">
-            <span class="hero-badge">Oshpaz tavsiyasi</span>
+            <span class="hero-badge">${t('chefPick')}</span>
             <div class="hero-title">${featured.name}</div>
             <div class="hero-sub">
               <span>${featured.description}</span>
-              <strong style="white-space:nowrap;">${formatPrice(featured.prices.small)} dan</strong>
+              <strong style="white-space:nowrap;">${formatPrice(featured.prices.small)} ${t('from')}</strong>
             </div>
           </div>
         `;
@@ -1066,8 +1188,8 @@
             </div>
             <p class="pizza-desc">${item.description}</p>
             <div class="pizza-actions">
-              <span class="price-tag">${formatPrice(item.prices.small)} dan</span>
-              <button class="btn select-pizza-btn" type="button">Tanlash</button>
+              <span class="price-tag">${formatPrice(item.prices.small)} ${t('from')}</span>
+              <button class="btn select-pizza-btn" type="button">${t('choose')}</button>
             </div>
           </div>
         `;
@@ -1098,7 +1220,7 @@
             <p class="pizza-desc">${drink.description}</p>
             <div class="pizza-actions">
               <span class="price-tag">${formatPrice(drink.price)}</span>
-              <button type="button" class="btn btn-secondary">Qo'shish</button>
+              <button type="button" class="btn btn-secondary">${t('add')}</button>
             </div>
           </div>
         `;
@@ -1134,7 +1256,7 @@
             <p class="pizza-desc">${sauce.description}</p>
             <div class="pizza-actions">
               <span class="price-tag">${formatPrice(sauce.price)}</span>
-              <button type="button" class="btn btn-secondary">Qo'shish</button>
+              <button type="button" class="btn btn-secondary">${t('add')}</button>
             </div>
           </div>
         `;
@@ -1262,7 +1384,8 @@
       }
     });
 
-    const initialTab = new URLSearchParams(window.location.search).get('tab');
+    applyLanguage();
+    const initialTab = urlParams.get('tab');
     if (initialTab === 'order' || initialTab === 'menu' || initialTab === 'history') {
       switchTab(initialTab);
     }

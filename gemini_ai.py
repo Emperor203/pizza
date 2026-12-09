@@ -34,13 +34,21 @@ class GeminiAssistant:
     def is_configured(self) -> bool:
         return bool(self.api_key)
 
-    def _build_system_instruction(self, user_name: str = "") -> str:
+    def _build_system_instruction(self, user_name: str = "", preferred_lang: str = "") -> str:
         menu_text = format_menu_for_prompt(self.storage)
         name_line = f"Имя клиента: {user_name}." if user_name else "Имя клиента пока не указано."
+        lang_hint = (
+            "Предпочтительный язык клиента: русский (если клиент пишет на узбекском, отвечай на узбекском)."
+            if preferred_lang == "ru"
+            else "Предпочтительный язык клиента: узбекский (если клиент пишет на русском, отвечай на русском)."
+            if preferred_lang == "uz"
+            else "Отвечай на языке клиента (узбекский или русский)."
+        )
         return (
             "Ты — быстрый ИИ-оператор пиццерии «Pizza bot».\n"
             f"{name_line}\n"
-            "Отвечай коротко (1-3 предложения) на языке клиента (узбекский или русский).\n"
+            f"{lang_hint}\n"
+            "Отвечай коротко (1-3 предложения).\n"
             "ВАЖНО: ты МОЖЕШЬ и ОБЯЗАН сам оформлять заказы клиентов в системе!\n"
             "Если клиент говорит, что хочет заказать (пиццу, напиток или соус):\n"
             "1) Если не указан адрес доставки — коротко попроси указать адрес или отправить локацию кнопкой ниже.\n"
@@ -90,11 +98,15 @@ class GeminiAssistant:
         return text or "Kechirasiz, javob bera olmadim."
 
     def ask_with_order(
-        self, chat_id: int, user_message: str, user_name: str = ""
+        self,
+        chat_id: int,
+        user_message: str,
+        user_name: str = "",
+        preferred_lang: str = "",
     ) -> tuple[str, dict[str, Any] | None]:
         clean_msg = user_message.strip()
         if not clean_msg:
-            return "Savolingizni yozing 🍕", None
+            return ("Напишите ваш вопрос 🍕" if preferred_lang == "ru" else "Savolingizni yozing 🍕"), None
 
         if not self.is_configured:
             return (
@@ -110,7 +122,7 @@ class GeminiAssistant:
             contents.append({"role": role, "parts": [{"text": item.get("content", "")}]})
         contents.append({"role": "user", "parts": [{"text": clean_msg}]})
 
-        sys_prompt = self._build_system_instruction(user_name)
+        sys_prompt = self._build_system_instruction(user_name, preferred_lang=preferred_lang)
         reply = ""
         models_to_try = [self.model] + [
             m for m in FALLBACK_GEMINI_MODELS if m != self.model

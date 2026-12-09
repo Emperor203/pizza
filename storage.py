@@ -54,9 +54,11 @@ class Storage:
                     chat_id BIGINT PRIMARY KEY,
                     name TEXT NOT NULL,
                     username TEXT DEFAULT '',
+                    lang TEXT DEFAULT '',
                     created_at TIMESTAMPTZ DEFAULT NOW(),
                     updated_at TIMESTAMPTZ DEFAULT NOW()
                 );
+                ALTER TABLE users ADD COLUMN IF NOT EXISTS lang TEXT DEFAULT '';
 
                 CREATE TABLE IF NOT EXISTS bot_states (
                     chat_id BIGINT PRIMARY KEY,
@@ -131,7 +133,7 @@ class Storage:
         if self.uses_postgres:
             with self._connect() as conn, conn.cursor(cursor_factory=RealDictCursor) as cur:
                 cur.execute(
-                    "SELECT chat_id, name, username FROM users WHERE chat_id = %s",
+                    "SELECT chat_id, name, username, COALESCE(lang, '') AS lang FROM users WHERE chat_id = %s",
                     (chat_id,),
                 )
                 row = cur.fetchone()
@@ -141,25 +143,53 @@ class Storage:
         rec = users.get(str(chat_id))
         return dict(rec) if isinstance(rec, dict) else None
 
-    def save_user(self, chat_id: int, name: str, username: str = "") -> None:
+    def save_user(self, chat_id: int, name: str, username: str = "", lang: str | None = None) -> None:
         if self.uses_postgres:
             with self._connect() as conn, conn.cursor() as cur:
                 cur.execute(
                     """
-                    INSERT INTO users (chat_id, name, username, updated_at)
-                    VALUES (%s, %s, %s, NOW())
+                    INSERT INTO users (chat_id, name, username, lang, updated_at)
+                    VALUES (%s, %s, %s, COALESCE(%s, ''), NOW())
                     ON CONFLICT (chat_id) DO UPDATE
                     SET name = EXCLUDED.name,
                         username = COALESCE(NULLIF(EXCLUDED.username, ''), users.username),
+                        lang = COALESCE(NULLIF(%s, ''), users.lang),
                         updated_at = NOW()
                     """,
-                    (chat_id, name, username),
+                    (chat_id, name, username, lang, lang or ""),
                 )
                 conn.commit()
             return
 
         users = self._read_json("users", {})
-        users[str(chat_id)] = {"chat_id": chat_id, "name": name, "username": username}
+        existing = users.get(str(chat_id)) or {}
+        users[str(chat_id)] = {
+            "chat_id": chat_id,
+            "name": name,
+            "username": username or existing.get("username", ""),
+            "lang": lang if lang is not None else existing.get("lang", ""),
+        }
+        self._write_json("users", users)
+
+    def set_user_lang(self, chat_id: int, lang: str) -> None:
+        if self.uses_postgres:
+            with self._connect() as conn, conn.cursor() as cur:
+                cur.execute(
+                    """
+                    INSERT INTO users (chat_id, name, lang, updated_at)
+                    VALUES (%s, 'Guest', %s, NOW())
+                    ON CONFLICT (chat_id) DO UPDATE
+                    SET lang = EXCLUDED.lang, updated_at = NOW()
+                    """,
+                    (chat_id, lang),
+                )
+                conn.commit()
+            return
+
+        users = self._read_json("users", {})
+        existing = users.get(str(chat_id)) or {"chat_id": chat_id, "name": "Guest", "username": ""}
+        existing["lang"] = lang
+        users[str(chat_id)] = existing
         self._write_json("users", users)
 
     # ---------- Bot step states ----------

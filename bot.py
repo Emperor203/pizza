@@ -316,14 +316,28 @@ def format_full_menu_html(storage: Storage) -> str:
     return "\n".join(lines)
 
 
-def start_inline_keyboard(webapp_url: str = "") -> dict[str, Any]:
+def language_keyboard() -> dict[str, Any]:
+    return {
+        "inline_keyboard": [
+            [
+                {"text": "🇺🇿 O'zbekcha", "callback_data": "lang:uz"},
+                {"text": "🇷🇺 Русский", "callback_data": "lang:ru"},
+            ]
+        ]
+    }
+
+
+def start_inline_keyboard(webapp_url: str = "", lang: str = "uz") -> dict[str, Any]:
     if webapp_url:
         base = webapp_url.rstrip("/")
+        sep = "&" if "?" in base else "?"
+        menu_label = "🍕 Меню" if lang == "ru" else "🍕 Menyu"
+        order_label = "🛒 Заказать" if lang == "ru" else "🛒 Buyurtma berish"
         return {
             "inline_keyboard": [
                 [
-                    {"text": "🍕 Menyu", "web_app": {"url": f"{base}?tab=menu"}},
-                    {"text": "🛒 Buyurtma berish", "web_app": {"url": f"{base}?tab=order"}},
+                    {"text": menu_label, "web_app": {"url": f"{base}{sep}tab=menu&lang={lang}"}},
+                    {"text": order_label, "web_app": {"url": f"{base}{sep}tab=order&lang={lang}"}},
                 ]
             ]
         }
@@ -331,11 +345,28 @@ def start_inline_keyboard(webapp_url: str = "") -> dict[str, Any]:
     return {
         "inline_keyboard": [
             [
-                {"text": "🍕 Menyu", "callback_data": "action:menu"},
-                {"text": "🛒 Buyurtma berish", "callback_data": "action:order"},
+                {"text": "🍕 Меню" if lang == "ru" else "🍕 Menyu", "callback_data": "action:menu"},
+                {"text": "🛒 Заказать" if lang == "ru" else "🛒 Buyurtma berish", "callback_data": "action:order"},
             ]
         ]
     }
+
+
+def welcome_message(display_name: str, lang: str) -> str:
+    safe_name = html.escape(display_name)
+    if lang == "ru":
+        return (
+            f"Привет, <b>{safe_name}</b>! Добро пожаловать в {BOT_NAME}! 🍕\n\n"
+            "Если трудно выбрать или заказать, просто напишите сюда в чат — "
+            "наш ИИ-помощник подскажет и сам оформит заказ 🤖\n\n"
+            "<i>Сменить язык: /lang</i>"
+        )
+    return (
+        f"Assalomu alaykum, <b>{safe_name}</b>! {BOT_NAME}ga xush kelibsiz! 🍕\n\n"
+        "Buyurtma berishda qiynalsangiz, shu chatga yozing — "
+        "AI yordamchimiz o'zi tanlashga va buyurtma berishga yordam beradi 🤖\n\n"
+        "<i>Tilni almashtirish: /lang</i>"
+    )
 
 
 def size_keyboard() -> dict[str, Any]:
@@ -415,6 +446,23 @@ class PizzaBot:
         chat_id = message["chat"]["id"]
         message_id = message["message_id"]
 
+        if data in {"lang:uz", "lang:ru"}:
+            lang = data.split(":", 1)[1]
+            self.storage.set_user_lang(chat_id, lang)
+            self.api.answer_callback_query(
+                callback_id,
+                "Язык: Русский 🇷🇺" if lang == "ru" else "Til: O'zbekcha 🇺🇿",
+            )
+            self.api.clear_inline_keyboard(chat_id, message_id)
+            user_record = self.storage.get_user(chat_id) or {}
+            display_name = user_record.get("name") or "Mehmon"
+            self.api.send_message(
+                chat_id,
+                welcome_message(display_name, lang),
+                reply_markup=start_inline_keyboard(self.webapp_url, lang=lang),
+            )
+            return
+
         if data in {"action:menu", "action:order"}:
             self.api.answer_callback_query(callback_id)
             self.api.send_message(chat_id, "Tez orada")
@@ -479,13 +527,30 @@ class PizzaBot:
                 if part
             ).strip()
             display_name = full_name or (f"@{username}" if username else "Mehmon")
+            existing = self.storage.get_user(chat_id)
+            lang = (existing or {}).get("lang") or ""
             self.storage.save_user(chat_id, name=display_name, username=username)
+
+            if lang not in {"uz", "ru"}:
+                self.api.send_message(
+                    chat_id,
+                    "Tilni tanlang / Выберите язык:",
+                    reply_markup=language_keyboard(),
+                )
+                return
 
             self.api.send_message(
                 chat_id,
-                f"Assalomu alaykum, <b>{html.escape(display_name)}</b>! {BOT_NAME}ga xush kelibsiz! 🍕\n\n"
-                "Buyurtma berishda qiynalsangiz, shu chatga yozing — AI yordamchimiz o'zi tanlashga va buyurtma berishga yordam beradi 🤖",
-                reply_markup=start_inline_keyboard(self.webapp_url),
+                welcome_message(display_name, lang),
+                reply_markup=start_inline_keyboard(self.webapp_url, lang=lang),
+            )
+            return
+
+        if text and (text.startswith("/lang") or text.startswith("/til")):
+            self.api.send_message(
+                chat_id,
+                "Tilni tanlang / Выберите язык:",
+                reply_markup=language_keyboard(),
             )
             return
 
@@ -538,11 +603,13 @@ class PizzaBot:
                 state = {"step": "waiting_for_pizza"}
                 self.storage.set_state(chat_id, state)
             elif is_menu_request(text):
+                user_record = self.storage.get_user(chat_id) or {}
+                lang = user_record.get("lang") or "uz"
                 self._send_menu_sticker(chat_id)
                 self.api.send_message(
                     chat_id,
                     format_full_menu_html(self.storage),
-                    reply_markup=start_inline_keyboard(self.webapp_url),
+                    reply_markup=start_inline_keyboard(self.webapp_url, lang=lang),
                 )
                 return
             elif location:
@@ -683,11 +750,14 @@ class PizzaBot:
         longitude: float | None = None,
         show_thinking: bool = True,
     ) -> None:
+        user_record = self.storage.get_user(chat_id) or {}
+        lang = user_record.get("lang") or "uz"
         thinking_msg_id: int | None = None
         if show_thinking:
             try:
                 sent_thinking = self.api.send_message(
-                    chat_id, "⏳ Javob tayyorlanmoqda..."
+                    chat_id,
+                    "⏳ Готовлю ответ..." if lang == "ru" else "⏳ Javob tayyorlanmoqda...",
                 )
                 if isinstance(sent_thinking, dict):
                     thinking_msg_id = sent_thinking.get("message_id")
@@ -696,7 +766,7 @@ class PizzaBot:
 
         try:
             ai_reply, order_data = self.assistant.ask_with_order(
-                chat_id, text, user_name=user_name
+                chat_id, text, user_name=user_name, preferred_lang=lang
             )
         finally:
             if thinking_msg_id is not None:
