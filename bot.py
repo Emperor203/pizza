@@ -827,6 +827,20 @@ class PizzaBot:
                 qty = 1
             drink = str(order_data.get("drink") or "").strip()
             sauce = str(order_data.get("sauce") or "").strip()
+
+            # Hard guard: never include unrequested drink or sauce
+            recent_msgs = self.storage.get_chat_history(chat_id, limit=6)
+            user_ctx = " ".join(
+                m.get("content", "").lower()
+                for m in recent_msgs
+                if m.get("role") == "user"
+            ) + " " + text.lower()
+            drink_kw = ("cola", "кола", "fanta", "фанта", "sprite", "спрайт", "tea", "choy", "чай", "limonad", "лимонад", "suv", "вода", "ichimlik", "напиток", "fuse")
+            sauce_kw = ("sous", "соус", "sarimsoq", "чесноч", "pishloq", "сырн", "bbq", "барбекю", "chili", "чили")
+            if drink and not any(k in user_ctx for k in drink_kw):
+                drink = ""
+            if sauce and not any(k in user_ctx for k in sauce_kw):
+                sauce = ""
             address = str(order_data.get("address") or "Ko'rsatilmagan").strip()
             customer_name = user_name or from_user.get("first_name", "")
             total_price = (
