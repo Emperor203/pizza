@@ -38,7 +38,16 @@ class Storage:
 
     def _connect(self):
         if self._conn is not None and getattr(self._conn, "closed", 1) == 0:
-            return self._conn
+            try:
+                with self._conn.cursor() as cur:
+                    cur.execute("SELECT 1")
+                return self._conn
+            except Exception:
+                try:
+                    self._conn.close()
+                except Exception:
+                    pass
+                self._conn = None
         conn = psycopg2.connect(self.database_url, connect_timeout=5)
         if not self._schema_ready:
             self._init_schema(conn)

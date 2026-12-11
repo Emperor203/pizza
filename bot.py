@@ -666,7 +666,10 @@ class PizzaBot:
                 longitude = float(location["longitude"])
                 user_record = self.storage.get_user(chat_id)
                 user_name = user_record.get("name", "") if user_record else ""
-                loc_text = f"Yetkazib berish manzilim (GPS): {latitude:.6f}, {longitude:.6f}"
+                loc_text = (
+                    f"Yetkazib berish manzilim (GPS): {latitude:.6f}, {longitude:.6f}. "
+                    "Manzil tayyor, buyurtmani darhol tasdiqla va rasmiylashtir!"
+                )
                 self._handle_ai_turn(
                     chat_id,
                     loc_text,
