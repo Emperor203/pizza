@@ -783,6 +783,31 @@ class PizzaBot:
             if self.admin_chat_id:
                 self.notify_admin(from_user, pizza, size, latitude, longitude, order_id)
 
+    def _extract_order_from_context(self, chat_id: int) -> dict[str, Any] | None:
+        recent = self.storage.get_chat_history(chat_id, limit=8)
+        text_blob = " ".join(m.get("content", "").lower() for m in recent)
+        matched_pizza = ""
+        for item in get_all_pizzas(self.storage):
+            p_ru = item["name"].lower()
+            p_uz = item.get("name_uz", "").lower()
+            if p_ru in text_blob or (p_uz and p_uz in text_blob):
+                matched_pizza = item["name"]
+                break
+        if not matched_pizza:
+            return None
+        size_key = "medium"
+        if any(w in text_blob for w in ("kichik", "маленьк", "25")):
+            size_key = "small"
+        elif any(w in text_blob for w in ("katta", "больш", "35")):
+            size_key = "large"
+        return {
+            "pizza": matched_pizza,
+            "size": size_key,
+            "quantity": 1,
+            "drink": "",
+            "sauce": "",
+        }
+
     def _handle_ai_turn(
         self,
         chat_id: int,
@@ -814,6 +839,17 @@ class PizzaBot:
         finally:
             if thinking_msg_id is not None:
                 self.api.delete_message(chat_id, thinking_msg_id)
+
+        if not order_data and latitude is not None and longitude is not None:
+            fallback = self._extract_order_from_context(chat_id)
+            if fallback:
+                fallback["address"] = f"GPS: {latitude:.6f}, {longitude:.6f}"
+                order_data = fallback
+                ai_reply = (
+                    "Joylashuv qabul qilindi!"
+                    if lang != "ru"
+                    else "Локация получена!"
+                )
 
         if order_data:
             pizza = str(order_data.get("pizza") or "").strip()
@@ -861,6 +897,7 @@ class PizzaBot:
                 longitude=longitude,
                 total_price=total_price,
             )
+            self.storage.clear_chat_history(chat_id)
             drink_line = f"\n🥤 Ichimlik: <b>{html.escape(drink)}</b>" if drink else ""
             sauce_line = f"\n🥣 Sous: <b>{html.escape(sauce)}</b>" if sauce else ""
             confirm = (
