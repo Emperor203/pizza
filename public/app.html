@@ -571,6 +571,10 @@
             <span id="locStatus" class="loc-status"></span>
           </div>
         </div>
+        <div>
+          <label for="orderNote" id="lblOrderNote">Kuryer uchun izoh (ixtiyoriy)</label>
+          <input id="orderNote" type="text" placeholder="Masalan: 3-pod'ezd, qo'ng'iroq qiling" />
+        </div>
         <div class="total-box">
           <span id="lblTotal">Jami</span>
           <span id="orderTotal">0 so'm</span>
@@ -693,6 +697,8 @@
         name: 'Ismingiz',
         address: 'Manzil va telefon (GPS aniqlansa ixtiyoriy)',
         addressPh: 'Masalan: Chilonzor 5, 12-uy, +99890...',
+        note: 'Kuryer uchun izoh (ixtiyoriy)',
+        notePh: "Masalan: 3-pod'ezd, eshik oldida qo'ng'iroq qiling",
         detectLoc: 'Joylashuvni aniqlash',
         total: 'Jami',
         submit: 'Buyurtmani tasdiqlash',
@@ -729,6 +735,8 @@
         name: 'Ваше имя',
         address: 'Адрес и телефон (необязательно при GPS)',
         addressPh: 'Например: Чиланзар 5, дом 12, +99890...',
+        note: 'Комментарий курьеру (необязательно)',
+        notePh: 'Например: 3 подъезд, позвоните по приезде',
         detectLoc: 'Определить локацию',
         total: 'Итого',
         submit: 'Оформить заказ',
@@ -767,6 +775,8 @@
       document.getElementById('orderName').placeholder = t('name');
       document.getElementById('lblOrderAddress').textContent = t('address');
       document.getElementById('orderAddress').placeholder = t('addressPh');
+      document.getElementById('lblOrderNote').textContent = t('note');
+      document.getElementById('orderNote').placeholder = t('notePh');
       document.getElementById('detectLocLabel').textContent = t('detectLoc');
       document.getElementById('lblTotal').textContent = t('total');
       document.getElementById('orderSubmitBtn').textContent = t('submit');
@@ -1366,6 +1376,7 @@
             sauce_quantity: sauceQty,
             customer_name: document.getElementById('orderName').value.trim(),
             address: addr,
+            note: document.getElementById('orderNote').value.trim(),
             latitude: userLat,
             longitude: userLon,
           }),
@@ -1375,6 +1386,7 @@
           statusEl.textContent = `Buyurtma #${data.order_id} qabul qilindi. Jami: ${formatPrice(data.total_price)}`;
           statusEl.className = 'status-msg ok';
           document.getElementById('orderAddress').value = '';
+          document.getElementById('orderNote').value = '';
         } else {
           statusEl.textContent = data.error || 'Xatolik yuz berdi';
           statusEl.className = 'status-msg err';

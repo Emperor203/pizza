@@ -47,6 +47,7 @@ class handler(BaseHTTPRequestHandler):
         drink = str(data.get("drink") or "").strip()
         sauce = str(data.get("sauce") or "").strip()
         address = str(data.get("address") or "").strip()
+        note = str(data.get("note") or "").strip()
         customer_name = str(data.get("customer_name") or "").strip()
         try:
             quantity = max(0, int(data.get("quantity") or (1 if pizza else 0)))
@@ -83,6 +84,7 @@ class handler(BaseHTTPRequestHandler):
 
         if not address and latitude is not None and longitude is not None:
             address = f"GPS: {latitude:.6f}, {longitude:.6f}"
+        full_address = f"{address} ({note})" if note else address
 
         storage = Storage()
         if chat_id and customer_name:
@@ -107,7 +109,7 @@ class handler(BaseHTTPRequestHandler):
             pizza=order_label,
             size=size_label if (pizza and quantity > 0) else "-",
             quantity=quantity or 1,
-            address=address,
+            address=full_address,
             latitude=latitude,
             longitude=longitude,
             total_price=total_price,
@@ -137,10 +139,13 @@ class handler(BaseHTTPRequestHandler):
                 else ""
             )
 
+            note_line = f"\n💬 Kuryer uchun: <b>{html.escape(note)}</b>" if note else ""
+
             summary = (
                 f"✅ <b>Buyurtma #{order_id} qabul qilindi!</b>\n\n"
                 f"{pizza_line}{drink_line}{sauce_line}"
                 f"📍 Manzil: <b>{html.escape(address)}</b>"
+                f"{note_line}"
                 f"{loc_line}\n"
                 f"💰 Jami: <b>{total_price:,} so'm</b>"
             )
@@ -160,6 +165,7 @@ class handler(BaseHTTPRequestHandler):
                         f"👤 Mijoz: <b>{html.escape(customer_name or str(chat_id))}</b>\n\n"
                         f"{pizza_line}{drink_line}{sauce_line}"
                         f"📍 Manzil: <b>{html.escape(address)}</b>"
+                        f"{note_line}"
                         f"{loc_line}\n"
                         f"💰 Jami: <b>{total_price:,} so'm</b>",
                         disable_web_page_preview=True,
