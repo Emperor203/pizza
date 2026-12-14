@@ -11,7 +11,13 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from bot import TelegramAPI, load_env
-from menu_data import PIZZA_SIZES, calculate_drink_price, calculate_price, calculate_sauce_price
+from menu_data import (
+    PIZZA_SIZES,
+    calculate_drink_price,
+    calculate_extras_price,
+    calculate_price,
+    calculate_sauce_price,
+)
 from storage import Storage
 
 load_env(ROOT_DIR / ".env")
@@ -46,6 +52,10 @@ class handler(BaseHTTPRequestHandler):
         size_label = PIZZA_SIZES.get(size_key, size_key)
         drink = str(data.get("drink") or "").strip()
         sauce = str(data.get("sauce") or "").strip()
+        raw_extras = data.get("extras") or []
+        raw_exclusions = data.get("exclusions") or []
+        extras = [str(x).strip() for x in raw_extras if str(x).strip()] if isinstance(raw_extras, list) else []
+        exclusions = [str(x).strip() for x in raw_exclusions if str(x).strip()] if isinstance(raw_exclusions, list) else []
         address = str(data.get("address") or "").strip()
         note = str(data.get("note") or "").strip()
         customer_name = str(data.get("customer_name") or "").strip()
@@ -90,14 +100,17 @@ class handler(BaseHTTPRequestHandler):
         if chat_id and customer_name:
             storage.save_user(chat_id, name=customer_name)
 
+        extras_per_pizza = calculate_extras_price(extras) if (pizza and quantity > 0) else 0
         total_price = (
-            (calculate_price(pizza, size_key, quantity=quantity, storage=storage) if pizza and quantity > 0 else 0)
+            (calculate_price(pizza, size_key, quantity=quantity, storage=storage) + extras_per_pizza * quantity if pizza and quantity > 0 else 0)
             + (calculate_drink_price(drink, drink_quantity) if drink and drink_quantity > 0 else 0)
             + (calculate_sauce_price(sauce, sauce_quantity) if sauce and sauce_quantity > 0 else 0)
         )
         parts = []
         if pizza and quantity > 0:
-            parts.append(f"{pizza} x{quantity}")
+            mods = [f"+{x}" for x in extras] + list(exclusions)
+            mod_str = f" [{', '.join(mods)}]" if mods else ""
+            parts.append(f"{pizza}{mod_str} x{quantity}")
         if drink and drink_quantity > 0:
             parts.append(f"{drink} x{drink_quantity}")
         if sauce and sauce_quantity > 0:

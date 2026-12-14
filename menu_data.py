@@ -174,6 +174,20 @@ SAUCES_MENU: list[dict[str, Any]] = [
     },
 ]
 
+PIZZA_EXTRAS: list[dict[str, Any]] = [
+    {"id": "extra_cheese", "name": "Доп. моцарелла", "name_uz": "Qo'shimcha pishloq", "price": 10000},
+    {"id": "cheese_crust", "name": "Сырный борт", "name_uz": "Pishloqli bort", "price": 15000},
+    {"id": "extra_pepperoni", "name": "Доп. пепперони", "name_uz": "Qo'shimcha pepperoni", "price": 12000},
+    {"id": "jalapeno", "name": "Халапеньо", "name_uz": "Xalapenyo", "price": 7000},
+]
+
+PIZZA_EXCLUSIONS: list[dict[str, Any]] = [
+    {"id": "no_onion", "name": "Без лука", "name_uz": "Piyozsiz"},
+    {"id": "no_tomato", "name": "Без томатов", "name_uz": "Pomidorsiz"},
+    {"id": "no_olives", "name": "Без оливок", "name_uz": "Zaytunsiz"},
+    {"id": "no_spicy", "name": "Без острого", "name_uz": "Achchiqsiz"},
+]
+
 
 def get_all_pizzas(storage: Any = None) -> list[dict[str, Any]]:
     custom: list[dict[str, Any]] = []
@@ -237,6 +251,17 @@ def calculate_sauce_price(sauce_name: str, quantity: int = 1) -> int:
     if not item:
         return 0
     return int(item["price"]) * max(0, quantity)
+
+
+def calculate_extras_price(extras: list[str] | None) -> int:
+    if not extras:
+        return 0
+    by_key = {}
+    for ex in PIZZA_EXTRAS:
+        by_key[ex["id"].lower()] = int(ex["price"])
+        by_key[ex["name"].lower()] = int(ex["price"])
+        by_key[ex["name_uz"].lower()] = int(ex["price"])
+    return sum(by_key.get(str(x).strip().lower(), 0) for x in extras)
 
 
 def format_menu_for_prompt(storage: Any = None) -> str:

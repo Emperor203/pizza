@@ -474,6 +474,24 @@
     }
     .modal-desc { font-size: 13px; color: var(--muted); line-height: 1.5; }
     .modal-grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+    .chip-wrap { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip-btn {
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text);
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 150ms ease, border-color 150ms ease;
+    }
+    .chip-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-text);
+    }
     @media (max-width: 400px) {
       .modal-grid-2 { grid-template-columns: 1fr; }
     }
@@ -531,6 +549,7 @@
             <label id="lblSize">O'lcham</label>
             <div id="sizePills" class="size-pills"></div>
           </div>
+          <div id="orderModsSummary" style="font-size:12px;color:var(--muted);display:none;"></div>
         </div>
         <div style="display:grid;gap:10px;">
           <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end;">
@@ -607,8 +626,18 @@
           <p id="modalDesc" class="modal-desc" style="margin-top:4px;"></p>
         </div>
         <div>
-          <label>O'lcham</label>
+          <label id="lblModalSize">O'lcham</label>
           <div id="modalSizePills" class="size-pills"></div>
+        </div>
+        <div id="modalModsWrap" style="display:grid;gap:10px;">
+          <div>
+            <label id="lblModalExtras">Qo'shimcha</label>
+            <div id="modalExtrasChips" class="chip-wrap"></div>
+          </div>
+          <div>
+            <label id="lblModalExcl">Olib tashlash</label>
+            <div id="modalExclChips" class="chip-wrap"></div>
+          </div>
         </div>
         <div id="modalQtyRow" style="display:flex;justify-content:space-between;align-items:center;">
           <label style="margin:0;">Soni</label>
@@ -709,6 +738,8 @@
         currency: "so'm",
         orderBtn: 'Buyurtma berish',
         addToOrder: "Buyurtmaga qo'shish",
+        extrasLabel: "Qo'shimcha masalliq",
+        exclLabel: 'Olib tashlash',
         sizeShort: { small: '25 sm', medium: '30 sm', large: '35 sm' },
         status: { new: 'Yangi', cooking: 'Tayyorlanmoqda', delivering: 'Yetkazilmoqda', done: 'Yetkazildi', cancelled: 'Bekor qilindi' },
       },
@@ -747,6 +778,8 @@
         currency: 'сум',
         orderBtn: 'Заказать',
         addToOrder: 'Добавить в заказ',
+        extrasLabel: 'Добавить к пицце',
+        exclLabel: 'Убрать из состава',
         sizeShort: { small: '25 см', medium: '30 см', large: '35 см' },
         status: { new: 'Новый', cooking: 'Готовится', delivering: 'В пути', done: 'Доставлен', cancelled: 'Отменён' },
       },
@@ -782,6 +815,9 @@
       document.getElementById('orderSubmitBtn').textContent = t('submit');
       document.getElementById('lblHistoryTitle').textContent = t('historyTitle');
       document.getElementById('refreshHistoryBtn').textContent = t('refresh');
+      document.getElementById('lblModalSize').textContent = t('size');
+      document.getElementById('lblModalExtras').textContent = t('extrasLabel');
+      document.getElementById('lblModalExcl').textContent = t('exclLabel');
     }
 
     document.getElementById('langToggleBtn').addEventListener('click', () => {
@@ -800,10 +836,14 @@
     let menuData = [];
     let drinksData = [];
     let saucesData = [];
+    let extrasData = [];
+    let exclusionsData = [];
     let selectedPizza = '';
     let selectedSize = 'medium';
     let selectedDrink = '';
     let selectedSauce = '';
+    let selectedExtras = [];
+    let selectedExclusions = [];
     let quantity = 0;
     let drinkQty = 0;
     let sauceQty = 0;
@@ -914,6 +954,23 @@
       if (hasPizza) {
         const pObj = menuData.find(p => p.name === selectedPizza);
         document.getElementById('selectedPizzaTitle').textContent = pObj ? locName(pObj) : selectedPizza;
+        const modsEl = document.getElementById('orderModsSummary');
+        const labels = [
+          ...selectedExtras.map(n => {
+            const x = extrasData.find(e => e.name === n);
+            return '+' + (x ? locName(x) : n);
+          }),
+          ...selectedExclusions.map(n => {
+            const x = exclusionsData.find(e => e.name === n);
+            return x ? locName(x) : n;
+          }),
+        ];
+        if (labels.length > 0) {
+          modsEl.textContent = labels.join(', ');
+          modsEl.style.display = 'block';
+        } else {
+          modsEl.style.display = 'none';
+        }
       }
       document.getElementById('qtyVal').textContent = quantity;
       document.getElementById('drinkQtyVal').textContent = drinkQty;
@@ -948,9 +1005,16 @@
       });
     }
 
+    function getExtrasSum() {
+      return selectedExtras.reduce((acc, name) => {
+        const ex = extrasData.find(e => e.name === name);
+        return acc + (ex ? ex.price : 0);
+      }, 0);
+    }
+
     function updateTotal() {
       const item = menuData.find(p => p.name === selectedPizza);
-      const unit = (item && quantity > 0) ? (item.prices[selectedSize] || 0) : 0;
+      const unit = (item && quantity > 0) ? ((item.prices[selectedSize] || 0) + getExtrasSum()) : 0;
       const drinkItem = drinksData.find(d => d.name === selectedDrink);
       const drinkPrice = (drinkItem && drinkQty > 0) ? (drinkItem.price || 0) * drinkQty : 0;
       const sauceItem = saucesData.find(s => s.name === selectedSauce);
@@ -970,10 +1034,12 @@
       document.getElementById('modalTitle').textContent = locName(item);
       document.getElementById('modalDesc').textContent = locDesc(item);
       document.getElementById('modalSizePills').parentElement.style.display = '';
+      document.getElementById('modalModsWrap').style.display = 'grid';
       document.getElementById('modalAddonsGrid').style.display = 'grid';
       document.getElementById('modalDrink').value = selectedDrink;
       document.getElementById('modalSauce').value = selectedSauce;
       renderModalSizePills();
+      renderModalChips();
       updateModalButton();
       document.getElementById('pizzaModal').classList.add('open');
     }
@@ -990,6 +1056,7 @@
       document.getElementById('modalTitle').textContent = locName(drink);
       document.getElementById('modalDesc').textContent = locDesc(drink);
       document.getElementById('modalSizePills').parentElement.style.display = 'none';
+      document.getElementById('modalModsWrap').style.display = 'none';
       document.getElementById('modalAddonsGrid').style.display = 'none';
       updateModalButton();
       document.getElementById('pizzaModal').classList.add('open');
@@ -1005,9 +1072,45 @@
       document.getElementById('modalTitle').textContent = locName(sauce);
       document.getElementById('modalDesc').textContent = locDesc(sauce);
       document.getElementById('modalSizePills').parentElement.style.display = 'none';
+      document.getElementById('modalModsWrap').style.display = 'none';
       document.getElementById('modalAddonsGrid').style.display = 'none';
       updateModalButton();
       document.getElementById('pizzaModal').classList.add('open');
+    }
+
+    function renderModalChips() {
+      const exWrap = document.getElementById('modalExtrasChips');
+      const remWrap = document.getElementById('modalExclChips');
+      exWrap.innerHTML = '';
+      remWrap.innerHTML = '';
+      extrasData.forEach(ex => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `chip-btn${selectedExtras.includes(ex.name) ? ' active' : ''}`;
+        btn.textContent = `+${locName(ex)} · ${Number(ex.price).toLocaleString('ru-RU')}`;
+        btn.addEventListener('click', () => {
+          if (selectedExtras.includes(ex.name)) selectedExtras = selectedExtras.filter(x => x !== ex.name);
+          else selectedExtras.push(ex.name);
+          renderModalChips();
+          updateModalButton();
+          syncOrderView();
+          updateTotal();
+        });
+        exWrap.appendChild(btn);
+      });
+      exclusionsData.forEach(rem => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `chip-btn${selectedExclusions.includes(rem.name) ? ' active' : ''}`;
+        btn.textContent = locName(rem);
+        btn.addEventListener('click', () => {
+          if (selectedExclusions.includes(rem.name)) selectedExclusions = selectedExclusions.filter(x => x !== rem.name);
+          else selectedExclusions.push(rem.name);
+          renderModalChips();
+          syncOrderView();
+        });
+        remWrap.appendChild(btn);
+      });
     }
 
     function closePizzaModal() {
@@ -1040,7 +1143,7 @@
       document.getElementById('modalDrinkQtyVal').textContent = drinkQty;
       document.getElementById('modalSauceQtyVal').textContent = sauceQty;
       if (modalPizza) {
-        const base = (modalPizza.prices[selectedSize] || 0) * modalQty;
+        const base = ((modalPizza.prices[selectedSize] || 0) + getExtrasSum()) * modalQty;
         const d = drinksData.find(x => x.name === document.getElementById('modalDrink').value);
         const s = saucesData.find(x => x.name === document.getElementById('modalSauce').value);
         const sum = base + (d ? d.price * drinkQty : 0) + (s ? s.price * sauceQty : 0);
@@ -1149,6 +1252,8 @@
       menuData = data.menu || [];
       drinksData = data.drinks || [];
       saucesData = data.sauces || [];
+      extrasData = data.extras || [];
+      exclusionsData = data.exclusions || [];
       renderAllMenu();
     }
 
@@ -1374,6 +1479,8 @@
             drink_quantity: drinkQty,
             sauce: selectedSauce,
             sauce_quantity: sauceQty,
+            extras: selectedExtras,
+            exclusions: selectedExclusions,
             customer_name: document.getElementById('orderName').value.trim(),
             address: addr,
             note: document.getElementById('orderNote').value.trim(),
