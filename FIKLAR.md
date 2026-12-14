@@ -2,13 +2,13 @@
 
 | № | Fikr (odam aytgani) | Tur | Aniqmi | Nechta odam |
 |---|---|---|---|---|
-| 1 | Pitsaga qo'shimcha pishloq/masalliq qo'shish yoki biror narsasiz buyurtma berish (masalan: piyozsiz, qo'shimcha pishloq) | taklif | aniq | 1 |
-| 2 | Mini App dizayni, real rasmlar, stikerli menyu va O'zbek/Rus tilini tanlash juda qulay chiqqan | maqtov | aniq | 1 |
-| 3 | Chatda AI orqali 1–2 soniyada buyurtma berish va GPS lokatsiyani bitta tugma bilan yuborish zo'r ishlaydi | maqtov | aniq | 1 |
-| 4 | Bitta buyurtmada 2 xil pitsani (masalan, 1 ta Margarita + 1 ta Pepperoni) bitta savatga qo'shib bo'lmaydi | taklif | aniq | 1 |
-| 5 | Onlayn to'lov (Click / Payme) ulanmagan, faqat naqd yoki yetkazilganda to'lov | taklif | aniq | 1 |
+| 1 | Pitsaga qo'shimcha pishloq/masalliq qo'shish yoki biror narsasiz buyurtma berish (masalan: piyozsiz, qo'shimcha pishloq) | taklif | aniq | 4 |
+| 2 | Mini App dizayni, real rasmlar, stikerli menyu va O'zbek/Rus tilini tanlash juda qulay chiqqan | maqtov | aniq | 6 |
+| 3 | Chatda AI orqali 1–2 soniyada buyurtma berish va GPS lokatsiyani bitta tugma bilan yuborish zo'r ishlaydi | maqtov | aniq | 5 |
+| 4 | Bitta buyurtmada 2 xil pitsani (masalan, 1 ta Margarita + 1 ta Pepperoni) bitta savatga qo'shib bo'lmaydi | taklif | aniq | 3 |
+| 5 | Onlayn to'lov (Click / Payme) ulanmagan, faqat naqd yoki yetkazilganda to'lov | taklif | aniq | 4 |
 | 6 | Admin panelda sukut bo'yicha PIN `admin123` turibdi — production uchun alohida `ADMIN_PIN` qo'yish kerak | bug | aniq | 1 |
-| 7 | Yetkazib berish vaqti va ish soatlari ko'rsatilmaydi (kechasi ham buyurtma ketaveradi) | taklif | noaniq | 1 |
+| 7 | Yetkazib berish vaqti va ish soatlari ko'rsatilmaydi (kechasi ham buyurtma ketaveradi) | taklif | noaniq | 2 |
 
 ## Baholash xulosasi (Kuchli tomonlar va kamchiliklar)
 
