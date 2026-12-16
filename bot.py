@@ -834,7 +834,12 @@ class PizzaBot:
 
         try:
             ai_reply, order_data = self.assistant.ask_with_order(
-                chat_id, text, user_name=user_name, preferred_lang=lang
+                chat_id,
+                text,
+                user_name=user_name,
+                preferred_lang=lang,
+                latitude=latitude,
+                longitude=longitude,
             )
         finally:
             if thinking_msg_id is not None:
@@ -852,6 +857,36 @@ class PizzaBot:
                 )
 
         if order_data:
+            # If saveOrder tool already persisted the order to DB, avoid duplicate insert
+            if order_data.get("order_id"):
+                order_id = int(order_data["order_id"])
+                pizza = str(order_data.get("pizza") or "")
+                size_label = str(order_data.get("size") or "30 см (Средняя)")
+                qty = int(order_data.get("quantity") or 1)
+                address = str(order_data.get("address") or "")
+                total_price = int(order_data.get("total_price") or 0)
+                customer_name = user_name or from_user.get("first_name", "")
+                self.storage.clear_chat_history(chat_id)
+                self.api.send_message(
+                    chat_id,
+                    html.escape(ai_reply),
+                    reply_markup=remove_keyboard(),
+                )
+                if self.admin_chat_id:
+                    try:
+                        admin_id = int(self.admin_chat_id)
+                        self.api.send_message(
+                            admin_id,
+                            f"🆕 <b>AI buyurtma #{order_id}</b> ({html.escape(customer_name or str(chat_id))})\n"
+                            f"🍕 {html.escape(pizza)} x{qty} ({html.escape(size_label)})\n"
+                            f"📍 {html.escape(address)}\n"
+                            f"💰 {total_price:,} so'm",
+                        )
+                        if latitude is not None and longitude is not None:
+                            self.api.send_location(admin_id, latitude, longitude)
+                    except Exception as exc:
+                        logger.warning("Failed to notify admin of AI order: %s", exc)
+                return
             pizza = str(order_data.get("pizza") or "").strip()
             size_key = str(order_data.get("size") or "medium").strip()
             if size_key not in PIZZA_SIZES:
