@@ -154,54 +154,50 @@ class GeminiAssistant:
             if pizza:
                 unit_price = int(pizza["prices"].get("medium", 0))
                 checked_items.add(pizza["name"].lower())
-                return (
-                    {
-                        "available": True,
-                        "taom": pizza["name"],
-                        "soni": soni,
-                        "unit_price": unit_price,
-                        "total_price": unit_price * soni,
-                        "currency": "so'm",
-                    },
-                    None,
-                )
+                res = {
+                    "available": True,
+                    "taom": pizza["name"],
+                    "soni": soni,
+                    "unit_price": unit_price,
+                    "total_price": unit_price * soni,
+                    "currency": "so'm",
+                }
+                print(f"checkOrder → {taom} (x{soni}) => {res}", flush=True)
+                return (res, None)
 
             drink = find_drink(taom)
             if drink:
                 unit_price = int(drink["price"])
                 checked_items.add(drink["name"].lower())
-                return (
-                    {
-                        "available": True,
-                        "taom": drink["name"],
-                        "soni": soni,
-                        "unit_price": unit_price,
-                        "total_price": unit_price * soni,
-                        "currency": "so'm",
-                    },
-                    None,
-                )
+                res = {
+                    "available": True,
+                    "taom": drink["name"],
+                    "soni": soni,
+                    "unit_price": unit_price,
+                    "total_price": unit_price * soni,
+                    "currency": "so'm",
+                }
+                print(f"checkOrder → {taom} (x{soni}) => {res}", flush=True)
+                return (res, None)
 
             sauce = find_sauce(taom)
             if sauce:
                 unit_price = int(sauce["price"])
                 checked_items.add(sauce["name"].lower())
-                return (
-                    {
-                        "available": True,
-                        "taom": sauce["name"],
-                        "soni": soni,
-                        "unit_price": unit_price,
-                        "total_price": unit_price * soni,
-                        "currency": "so'm",
-                    },
-                    None,
-                )
+                res = {
+                    "available": True,
+                    "taom": sauce["name"],
+                    "soni": soni,
+                    "unit_price": unit_price,
+                    "total_price": unit_price * soni,
+                    "currency": "so'm",
+                }
+                print(f"checkOrder → {taom} (x{soni}) => {res}", flush=True)
+                return (res, None)
 
-            return (
-                {"available": False, "error": f"'{taom}' menyuda topilmadi."},
-                None,
-            )
+            res = {"available": False, "error": f"'{taom}' menyuda topilmadi."}
+            print(f"checkOrder → {taom} (x{soni}) => {res}", flush=True)
+            return (res, None)
 
         if fn_name == "saveOrder":
             taom = str(args.get("taom") or "").strip()
@@ -259,7 +255,9 @@ class GeminiAssistant:
                 "address": manzil,
                 "total_price": total_price,
             }
-            return ({"saved": True, **saved_record}, saved_record)
+            res = {"saved": True, **saved_record}
+            print(f"saveOrder → {canonical} (x{soni}, {manzil}) => {res}", flush=True)
+            return (res, saved_record)
 
         return ({"error": f"Unknown tool: {fn_name}"}, None)
 
@@ -297,7 +295,7 @@ class GeminiAssistant:
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=8) as resp:
+        with urllib.request.urlopen(req, timeout=12) as resp:
             return json.loads(resp.read().decode("utf-8"))
 
     def _call_gemini(
