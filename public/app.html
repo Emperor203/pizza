@@ -1375,13 +1375,22 @@
       }, 480);
     }
 
+    function getPizzaCutoutSrc(imgPath) {
+      const src = imgPath || '/images/margherita.jpg';
+      const m = src.match(/^\/images\/([a-z0-9_]+)\.(jpg|jpeg|png|webp)$/i);
+      return m ? `/images/cutouts/${m[1]}.png` : src;
+    }
+
     function openPizzaModal(item) {
       modalPizza = item;
       modalDrinkItem = null;
       modalSauceItem = null;
       modalQty = (selectedPizza === item.name && quantity > 0) ? quantity : 1;
-      document.getElementById('modalImg').src = item.image || '/images/margherita.jpg';
-      document.getElementById('modalImg').alt = locName(item);
+      const modalImgEl = document.getElementById('modalImg');
+      const fallbackSrc = item.image || '/images/margherita.jpg';
+      modalImgEl.onerror = () => { modalImgEl.onerror = null; modalImgEl.src = fallbackSrc; };
+      modalImgEl.src = getPizzaCutoutSrc(fallbackSrc);
+      modalImgEl.alt = locName(item);
       document.getElementById('modalTitle').textContent = locName(item);
       document.getElementById('modalDesc').textContent = locDesc(item);
       document.getElementById('modalSizePills').parentElement.style.display = '';
@@ -1484,7 +1493,7 @@
       const container = document.getElementById('modalSizePills');
       container.innerHTML = '';
       if (!modalPizza) return;
-      const thumbSrc = modalPizza.image || '/images/margherita.jpg';
+      const thumbSrc = getPizzaCutoutSrc(modalPizza.image);
       ['small', 'medium', 'large'].forEach(key => {
         const price = modalPizza.prices[key] || 0;
         const scale = SIZE_SCALE[key] || 0.86;
