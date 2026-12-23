@@ -444,30 +444,33 @@
     .modal-media {
       position: relative;
       width: 100%;
-      aspect-ratio: 4 / 3;
+      min-height: 262px;
       background: radial-gradient(circle at center, var(--surface) 0%, var(--bg) 100%);
       display: grid;
       place-items: center;
       overflow: hidden;
-      padding: 18px;
+      padding: 26px 18px 18px;
     }
     .modal-stage {
       position: relative;
-      width: 220px;
-      height: 220px;
+      width: 214px;
+      height: 214px;
       display: grid;
       place-items: center;
     }
     .ring-guide {
       position: absolute;
       border-radius: 50%;
-      border: 1.5px dashed rgba(226, 168, 75, 0.35);
+      border: 1.5px dashed rgba(226, 168, 75, 0.32);
       pointer-events: none;
-      transition: opacity 250ms ease;
+      transition: opacity 250ms ease, border-color 250ms ease;
     }
-    .ring-35 { width: 214px; height: 214px; }
-    .ring-30 { width: 184px; height: 184px; }
-    .ring-25 { width: 152px; height: 152px; }
+    .ring-guide.active {
+      border-color: rgba(226, 168, 75, 0.88);
+    }
+    .ring-35 { width: 212px; height: 212px; }
+    .ring-30 { width: 182px; height: 182px; }
+    .ring-25 { width: 150px; height: 150px; }
     .ring-label {
       position: absolute;
       top: -9px;
@@ -477,9 +480,13 @@
       font-weight: 700;
       color: var(--muted);
       background: var(--bg);
-      padding: 0 4px;
+      padding: 0 5px;
       border-radius: 4px;
+      line-height: 1.4;
     }
+    .ring-30 .ring-label { left: 76%; top: 4px; }
+    .ring-25 .ring-label { left: 24%; top: 4px; }
+    .ring-guide.active .ring-label { color: var(--text); }
     .modal-pizza-wrap {
       position: relative;
       width: 214px;
@@ -509,14 +516,17 @@
     }
     .topping-piece {
       position: absolute;
-      border-radius: 50%;
+      font-size: 18px;
+      line-height: 1;
+      user-select: none;
+      filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
       opacity: 0;
       animation: toppingDrop 460ms cubic-bezier(0.22, 1.28, 0.36, 1) forwards;
     }
     @keyframes toppingDrop {
-      0% { opacity: 0; transform: translateY(-28px) scale(1.7) rotate(-25deg); }
+      0% { opacity: 0; transform: translate(-50%, calc(-50% - 26px)) scale(1.6) rotate(-25deg); }
       60% { opacity: 1; }
-      100% { opacity: 0.92; transform: translateY(0) scale(1) rotate(0deg); }
+      100% { opacity: 0.94; transform: translate(-50%, -50%) scale(1) rotate(var(--rot, 0deg)); }
     }
     .size-tile-grid {
       display: grid;
@@ -544,10 +554,19 @@
       transform: translateY(-2px);
     }
     .size-tile-thumb {
-      width: 34px;
-      height: 34px;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      overflow: hidden;
+      display: block;
+      flex-shrink: 0;
+    }
+    .size-tile-thumb img {
+      width: 100%;
+      height: 100%;
       border-radius: 50%;
       object-fit: cover;
+      display: block;
       transition: transform 250ms ease;
     }
     .size-tile strong { font-size: 12px; font-weight: 700; }
@@ -607,7 +626,7 @@
       object-fit: cover;
       pointer-events: none;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-      transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1), opacity 520ms ease;
+      transition: left 480ms cubic-bezier(0.22, 1, 0.36, 1), top 480ms cubic-bezier(0.22, 1, 0.36, 1), width 480ms ease, height 480ms ease, transform 480ms cubic-bezier(0.22, 1, 0.36, 1), opacity 480ms ease;
     }
     .modal-close {
       position: absolute;
@@ -1426,8 +1445,10 @@
         btn.className = `extra-tile${selectedExtras.includes(ex.name) ? ' active' : ''}`;
         btn.innerHTML = `
           <span class="extra-dot" style="background:${vis.bg};">${vis.emoji}</span>
-          <strong>+${locName(ex)}</strong>
-          <small>${Number(ex.price).toLocaleString('ru-RU')}</small>
+          <div class="extra-info">
+            <div class="extra-name">+${locName(ex)}</div>
+            <div class="extra-price">${Number(ex.price).toLocaleString('ru-RU')}</div>
+          </div>
         `;
         btn.addEventListener('click', () => {
           if (selectedExtras.includes(ex.name)) selectedExtras = selectedExtras.filter(x => x !== ex.name);
