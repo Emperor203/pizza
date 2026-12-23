@@ -444,14 +444,170 @@
     .modal-media {
       position: relative;
       width: 100%;
-      aspect-ratio: 16 / 10;
-      background: var(--bg-elevated);
+      aspect-ratio: 4 / 3;
+      background: radial-gradient(circle at center, var(--surface) 0%, var(--bg) 100%);
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      padding: 18px;
+    }
+    .modal-stage {
+      position: relative;
+      width: 220px;
+      height: 220px;
+      display: grid;
+      place-items: center;
+    }
+    .ring-guide {
+      position: absolute;
+      border-radius: 50%;
+      border: 1.5px dashed rgba(226, 168, 75, 0.35);
+      pointer-events: none;
+      transition: opacity 250ms ease;
+    }
+    .ring-35 { width: 214px; height: 214px; }
+    .ring-30 { width: 184px; height: 184px; }
+    .ring-25 { width: 152px; height: 152px; }
+    .ring-label {
+      position: absolute;
+      top: -9px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 9px;
+      font-weight: 700;
+      color: var(--muted);
+      background: var(--bg);
+      padding: 0 4px;
+      border-radius: 4px;
+    }
+    .modal-pizza-wrap {
+      position: relative;
+      width: 214px;
+      height: 214px;
+      border-radius: 50%;
+      overflow: hidden;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+      transition: transform 420ms cubic-bezier(0.34, 1.56, 0.64, 1), border-radius 250ms ease;
+    }
+    .modal-pizza-wrap.is-rect {
+      width: 100%;
+      height: 100%;
+      border-radius: 14px;
+      transform: scale(1) !important;
     }
     .modal-media img {
       width: 100%;
       height: 100%;
       object-fit: cover;
       display: block;
+    }
+    .topping-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .topping-piece {
+      position: absolute;
+      border-radius: 50%;
+      opacity: 0;
+      animation: toppingDrop 460ms cubic-bezier(0.22, 1.28, 0.36, 1) forwards;
+    }
+    @keyframes toppingDrop {
+      0% { opacity: 0; transform: translateY(-28px) scale(1.7) rotate(-25deg); }
+      60% { opacity: 1; }
+      100% { opacity: 0.92; transform: translateY(0) scale(1) rotate(0deg); }
+    }
+    .size-tile-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .size-tile {
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text);
+      padding: 8px 6px;
+      border-radius: 12px;
+      font-family: inherit;
+      cursor: pointer;
+      text-align: center;
+      display: grid;
+      justify-items: center;
+      gap: 4px;
+      transition: border-color 200ms ease, background 200ms ease, transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .size-tile.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-text);
+      transform: translateY(-2px);
+    }
+    .size-tile-thumb {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      object-fit: cover;
+      transition: transform 250ms ease;
+    }
+    .size-tile strong { font-size: 12px; font-weight: 700; }
+    .size-tile small { font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .size-tile.active small { color: rgba(255, 253, 249, 0.88); }
+
+    .extras-tile-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+    }
+    .extra-tile {
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text);
+      padding: 8px 10px;
+      border-radius: 11px;
+      font-family: inherit;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-align: left;
+      transition: border-color 180ms ease, background 180ms ease, transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .extra-tile.active {
+      background: rgba(201, 59, 43, 0.16);
+      border-color: var(--accent);
+      transform: scale(0.98);
+    }
+    .extra-dot {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    .extra-tile.active .extra-dot { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .extra-info { min-width: 0; }
+    .extra-name { font-size: 11px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .extra-price { font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+    .cart-pill-pop { animation: cartPop 380ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+    @keyframes cartPop {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.16); }
+      100% { transform: scale(1); }
+    }
+    .fly-clone {
+      position: fixed;
+      z-index: 999;
+      border-radius: 50%;
+      object-fit: cover;
+      pointer-events: none;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1), opacity 520ms ease;
     }
     .modal-close {
       position: absolute;
@@ -617,7 +773,15 @@
   <div id="pizzaModal" class="modal-backdrop">
     <div class="modal-sheet">
       <div class="modal-media">
-        <img id="modalImg" src="" alt="" />
+        <div id="modalStage" class="modal-stage">
+          <div id="ring35" class="ring-guide ring-35"><span class="ring-label">35</span></div>
+          <div id="ring30" class="ring-guide ring-30"><span class="ring-label">30</span></div>
+          <div id="ring25" class="ring-guide ring-25"><span class="ring-label">25</span></div>
+          <div id="modalPizzaWrap" class="modal-pizza-wrap">
+            <img id="modalImg" src="" alt="" />
+            <div id="toppingLayer" class="topping-layer"></div>
+          </div>
+        </div>
         <button type="button" class="modal-close" id="modalClose">&times;</button>
       </div>
       <div class="modal-body">
@@ -627,12 +791,12 @@
         </div>
         <div>
           <label id="lblModalSize">O'lcham</label>
-          <div id="modalSizePills" class="size-pills"></div>
+          <div id="modalSizePills" class="size-tile-grid"></div>
         </div>
         <div id="modalModsWrap" style="display:grid;gap:10px;">
           <div>
             <label id="lblModalExtras">Qo'shimcha</label>
-            <div id="modalExtrasChips" class="chip-wrap"></div>
+            <div id="modalExtrasChips" class="extras-tile-grid"></div>
           </div>
           <div>
             <label id="lblModalExcl">Olib tashlash</label>
@@ -1023,6 +1187,174 @@
     }
 
     let modalQty = 1;
+    let currentModalPrice = 0;
+    let modalPriceRaf = null;
+
+    const SIZE_SCALE = { small: 0.71, medium: 0.86, large: 1.0 };
+
+    function getExtraVisual(ex) {
+      const key = `${ex.id || ''} ${ex.name || ''} ${ex.name_ru || ''}`.toLowerCase();
+      if (key.includes('chet') || key.includes('борт') || key.includes('crust')) {
+        return { emoji: '🧀', bg: 'rgba(245, 196, 81, 0.22)', isCrust: true };
+      }
+      if (key.includes('pishloq') || key.includes('сыр') || key.includes('cheese')) {
+        return { emoji: '🧀', bg: 'rgba(245, 196, 81, 0.18)', count: 10 };
+      }
+      if (key.includes('pepperoni') || key.includes('пепперони') || key.includes('kolbasa')) {
+        return { emoji: '🍕', bg: 'rgba(229, 72, 58, 0.18)', count: 9 };
+      }
+      if (key.includes('qo\'ziqorin') || key.includes('гриб') || key.includes('mushroom')) {
+        return { emoji: '🍄', bg: 'rgba(180, 140, 100, 0.20)', count: 9 };
+      }
+      if (key.includes('xalapengo') || key.includes('халапеньо') || key.includes('jalapeno') || key.includes('achchiq')) {
+        return { emoji: '🌶️', bg: 'rgba(76, 175, 80, 0.18)', count: 8 };
+      }
+      if (key.includes('zaytun') || key.includes('маслин') || key.includes('oliv')) {
+        return { emoji: '🫒', bg: 'rgba(100, 120, 90, 0.22)', count: 10 };
+      }
+      if (key.includes('tovuq') || key.includes('куриц') || key.includes('chicken')) {
+        return { emoji: '🍗', bg: 'rgba(230, 150, 80, 0.20)', count: 8 };
+      }
+      return { emoji: '✨', bg: 'rgba(217, 75, 56, 0.16)', count: 8 };
+    }
+
+    function updateModalPizzaScale(isPizza) {
+      const wrap = document.getElementById('modalPizzaWrap');
+      const rings = {
+        small: document.getElementById('ring25'),
+        medium: document.getElementById('ring30'),
+        large: document.getElementById('ring35'),
+      };
+      if (!wrap) return;
+      Object.entries(rings).forEach(([k, el]) => {
+        if (!el) return;
+        el.style.display = isPizza ? '' : 'none';
+        el.classList.toggle('active', isPizza && selectedSize === k);
+      });
+      wrap.classList.toggle('is-rect', !isPizza);
+      if (isPizza) {
+        const scale = SIZE_SCALE[selectedSize] || 0.86;
+        wrap.style.transform = `scale(${scale})`;
+      } else {
+        wrap.style.transform = 'scale(1)';
+        wrap.style.boxShadow = '';
+        const layer = document.getElementById('toppingLayer');
+        if (layer) layer.innerHTML = '';
+      }
+    }
+
+    function renderToppingDrops() {
+      const layer = document.getElementById('toppingLayer');
+      const wrap = document.getElementById('modalPizzaWrap');
+      if (!layer || !wrap) return;
+      layer.innerHTML = '';
+      if (!modalPizza) {
+        wrap.style.boxShadow = '';
+        return;
+      }
+
+      let hasCrust = false;
+      let pieceIndex = 0;
+      const goldenAngle = 2.39996323;
+
+      selectedExtras.forEach(name => {
+        const ex = extrasData.find(e => e.name === name);
+        if (!ex) return;
+        const vis = getExtraVisual(ex);
+        if (vis.isCrust) {
+          hasCrust = true;
+          return;
+        }
+        const count = vis.count || 8;
+        for (let i = 0; i < count; i++) {
+          const r = 14 + Math.sqrt((i + 0.5) / count) * 26;
+          const theta = (pieceIndex * goldenAngle) + (i * 0.45);
+          const x = 50 + r * Math.cos(theta);
+          const y = 50 + r * Math.sin(theta);
+          const rot = ((pieceIndex * 47) % 50) - 25;
+          const piece = document.createElement('span');
+          piece.className = 'topping-piece';
+          piece.textContent = vis.emoji;
+          piece.style.left = `${x.toFixed(1)}%`;
+          piece.style.top = `${y.toFixed(1)}%`;
+          piece.style.setProperty('--rot', `${rot}deg`);
+          piece.style.animationDelay = `${(pieceIndex % 12) * 28}ms`;
+          layer.appendChild(piece);
+          pieceIndex++;
+        }
+      });
+
+      wrap.style.boxShadow = hasCrust
+        ? '0 0 0 5px rgba(245, 196, 81, 0.85), 0 12px 28px rgba(0,0,0,0.35)'
+        : '';
+    }
+
+    function animateModalPrice(prefix, targetSum) {
+      const btn = document.getElementById('modalOrderBtn');
+      if (!btn) return;
+      const target = Math.max(0, Math.round(Number(targetSum) || 0));
+      const start = Number.isFinite(currentModalPrice) ? currentModalPrice : target;
+      if (modalPriceRaf) cancelAnimationFrame(modalPriceRaf);
+      if (start === target) {
+        currentModalPrice = target;
+        btn.textContent = `${prefix} · ${formatPrice(target)}`;
+        return;
+      }
+      const duration = 260;
+      const startTime = performance.now();
+      const step = now => {
+        const p = Math.min(1, (now - startTime) / duration);
+        const eased = 1 - Math.pow(1 - p, 3);
+        const val = Math.round(start + (target - start) * eased);
+        currentModalPrice = val;
+        btn.textContent = `${prefix} · ${formatPrice(val)}`;
+        if (p < 1) {
+          modalPriceRaf = requestAnimationFrame(step);
+        } else {
+          currentModalPrice = target;
+          modalPriceRaf = null;
+        }
+      };
+      modalPriceRaf = requestAnimationFrame(step);
+    }
+
+    function flyToCart(imgSrc) {
+      const img = document.getElementById('modalImg');
+      const target = document.getElementById('tabBtnOrder');
+      if (!img || !target) return;
+      const from = img.getBoundingClientRect();
+      const to = target.getBoundingClientRect();
+      if (!from.width || !to.width) return;
+
+      const clone = document.createElement('img');
+      clone.className = 'fly-clone';
+      clone.src = imgSrc || img.src;
+      clone.style.left = `${from.left}px`;
+      clone.style.top = `${from.top}px`;
+      clone.style.width = `${from.width}px`;
+      clone.style.height = `${from.height}px`;
+      clone.style.opacity = '1';
+      document.body.appendChild(clone);
+
+      void clone.offsetWidth;
+
+      const destX = to.left + to.width / 2 - 18;
+      const destY = to.top + to.height / 2 - 18;
+      clone.style.left = `${destX}px`;
+      clone.style.top = `${destY}px`;
+      clone.style.width = '36px';
+      clone.style.height = '36px';
+      clone.style.opacity = '0.2';
+      clone.style.transform = 'scale(0.6) rotate(16deg)';
+
+      setTimeout(() => {
+        clone.remove();
+        target.classList.remove('cart-pill-pop');
+        void target.offsetWidth;
+        target.classList.add('cart-pill-pop');
+        setTimeout(() => target.classList.remove('cart-pill-pop'), 380);
+      }, 480);
+    }
 
     function openPizzaModal(item) {
       modalPizza = item;
@@ -1040,6 +1372,8 @@
       document.getElementById('modalSauce').value = selectedSauce;
       renderModalSizePills();
       renderModalChips();
+      updateModalPizzaScale(true);
+      renderToppingDrops();
       updateModalButton();
       document.getElementById('pizzaModal').classList.add('open');
     }
@@ -1058,6 +1392,7 @@
       document.getElementById('modalSizePills').parentElement.style.display = 'none';
       document.getElementById('modalModsWrap').style.display = 'none';
       document.getElementById('modalAddonsGrid').style.display = 'none';
+      updateModalPizzaScale(false);
       updateModalButton();
       document.getElementById('pizzaModal').classList.add('open');
     }
@@ -1074,6 +1409,7 @@
       document.getElementById('modalSizePills').parentElement.style.display = 'none';
       document.getElementById('modalModsWrap').style.display = 'none';
       document.getElementById('modalAddonsGrid').style.display = 'none';
+      updateModalPizzaScale(false);
       updateModalButton();
       document.getElementById('pizzaModal').classList.add('open');
     }
@@ -1084,14 +1420,20 @@
       exWrap.innerHTML = '';
       remWrap.innerHTML = '';
       extrasData.forEach(ex => {
+        const vis = getExtraVisual(ex);
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = `chip-btn${selectedExtras.includes(ex.name) ? ' active' : ''}`;
-        btn.textContent = `+${locName(ex)} · ${Number(ex.price).toLocaleString('ru-RU')}`;
+        btn.className = `extra-tile${selectedExtras.includes(ex.name) ? ' active' : ''}`;
+        btn.innerHTML = `
+          <span class="extra-dot" style="background:${vis.bg};">${vis.emoji}</span>
+          <strong>+${locName(ex)}</strong>
+          <small>${Number(ex.price).toLocaleString('ru-RU')}</small>
+        `;
         btn.addEventListener('click', () => {
           if (selectedExtras.includes(ex.name)) selectedExtras = selectedExtras.filter(x => x !== ex.name);
           else selectedExtras.push(ex.name);
           renderModalChips();
+          renderToppingDrops();
           updateModalButton();
           syncOrderView();
           updateTotal();
@@ -1121,16 +1463,24 @@
       const container = document.getElementById('modalSizePills');
       container.innerHTML = '';
       if (!modalPizza) return;
+      const thumbSrc = modalPizza.image || '/images/margherita.jpg';
       ['small', 'medium', 'large'].forEach(key => {
         const price = modalPizza.prices[key] || 0;
+        const scale = SIZE_SCALE[key] || 0.86;
+        const label = (t('sizeShort') && t('sizeShort')[key]) || SIZE_SHORT[key];
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = `size-pill${selectedSize === key ? ' active' : ''}`;
-        btn.innerHTML = `<strong>${SIZE_SHORT[key]}</strong><small>${Number(price).toLocaleString('ru-RU')}</small>`;
+        btn.className = `size-tile${selectedSize === key ? ' active' : ''}`;
+        btn.innerHTML = `
+          <span class="size-tile-thumb"><img src="${thumbSrc}" alt="" style="transform:scale(${scale});"></span>
+          <strong>${label}</strong>
+          <small>${Number(price).toLocaleString('ru-RU')}</small>
+        `;
         btn.addEventListener('click', () => {
           selectedSize = key;
           renderModalSizePills();
           renderSizePills();
+          updateModalPizzaScale(true);
           updateModalButton();
           updateTotal();
         });
@@ -1147,11 +1497,11 @@
         const d = drinksData.find(x => x.name === document.getElementById('modalDrink').value);
         const s = saucesData.find(x => x.name === document.getElementById('modalSauce').value);
         const sum = base + (d ? d.price * drinkQty : 0) + (s ? s.price * sauceQty : 0);
-        document.getElementById('modalOrderBtn').textContent = `Buyurtma berish · ${formatPrice(sum)}`;
+        animateModalPrice('Buyurtma berish', sum);
       } else if (modalDrinkItem) {
-        document.getElementById('modalOrderBtn').textContent = `Buyurtmaga qo'shish · ${formatPrice(modalDrinkItem.price * modalQty)}`;
+        animateModalPrice("Buyurtmaga qo'shish", modalDrinkItem.price * modalQty);
       } else if (modalSauceItem) {
-        document.getElementById('modalOrderBtn').textContent = `Buyurtmaga qo'shish · ${formatPrice(modalSauceItem.price * modalQty)}`;
+        animateModalPrice("Buyurtmaga qo'shish", modalSauceItem.price * modalQty);
       }
     }
 
@@ -1221,6 +1571,7 @@
       updateTotal();
     });
     document.getElementById('modalOrderBtn').addEventListener('click', () => {
+      flyToCart(document.getElementById('modalImg').src);
       if (modalPizza) {
         modalDrinkItem = null;
         modalSauceItem = null;
